@@ -263,6 +263,8 @@ adonis2(
 # dispersion among groups:
 betadisper(D_dist, meta_ord$source_type) |> anova()
 
+#################################################################
+#################################################################
 
 ## ---- PCoA ---- ##
 dist_mat <- as.matrix(1 - mat_mcc)

@@ -53,7 +53,7 @@ FORCE_REBUILD <- TRUE
 #future::plan(sequential)  # Avoids disk contention
 
 ## ---- Settings ---- ##
-meta_file    <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/metadata_full_extent_binary_with_path_Oct2026.csv"
+meta_file    <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/filepaths_for_spatial_agreement_binary_Dec2026.csv"
 #ecodist_file <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/ecodistricts_clean_rast.tif"
 ecodist_file <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/boundaries/national-ecological-framework-for-canada/Ecodistricts/ecodistricts_clean_rast_Oct2026.tif"
 ccs_file     <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/boundaries/census-consolidated-subdivisions/ccs_aligned_class_sa_rast.tif"
@@ -842,7 +842,8 @@ for (d in seq_len(n_districts)) {
       N <- tp + fp + fn + tn
       
       if (is.na(N) || N == 0) {
-        d_j <- 1; d_s <- 1
+        #d_j <- 1; d_s <- 1
+        d_j <- NA; d_s <- NA # non-overlapping rasters become NA instead of 1
         kappa <- NA; f1 <- NA; mcc <- NA
       } else {
         denom_j <- tp + fp + fn
@@ -915,7 +916,8 @@ for (c in seq_len(n_ccs)) {
       N <- tp + fp + fn + tn
       
       if (is.na(N) || N == 0) {
-        d_j <- 1; d_s <- 1
+        #d_j <- 1; d_s <- 1
+        d_j <- NA; d_s <- NA # non-overlapping rasters become NA instead of 1
         kappa <- NA; f1 <- NA; mcc <- NA
       } else {
         denom_j <- tp + fp + fn
@@ -978,7 +980,8 @@ for (i in 1:(n_rasters - 1)) {
     N <- tp + fp + fn + tn
     
     if (is.na(N) || N == 0) {
-      d_j <- 1; d_s <- 1
+      #d_j <- 1; d_s <- 1
+      d_j <- NA; d_s <- NA # non-overlapping rasters become NA instead of 1
       kappa <- NA; f1 <- NA; mcc <- NA
     } else {
       denom_j <- tp + fp + fn
