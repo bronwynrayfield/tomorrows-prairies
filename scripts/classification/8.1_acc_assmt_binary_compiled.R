@@ -25,7 +25,7 @@
 ##   4) Computes a matched_year per record for per-year summaries
 ##   5) Produces both "grouped" (legacy: pli combined) and "atomic" (each raster) outputs
 ##
-## Time Rules (per record):
+## Year matching rules:
 ##   - must have non-NA raster prediction (0 or 1)
 ##   - class-based time rule using allowed years for that raster:
 ##       NATIVE: any( allowed_year <= Yer_Cll ); matched_year = max(allowed_year ≤ Yer_Cll)
