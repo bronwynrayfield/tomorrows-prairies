@@ -31,6 +31,7 @@ ecodist_root <- file.path(proc_data_dir, "Ecodistricts")
 ecoreg_root  <- file.path(proc_data_dir, "Ecoregions")
 ecoprov_root <- file.path(proc_data_dir, "Ecoprovinces")
 ccs_root     <- file.path(proc_data_dir, "census-consolidated-subdivisions")
+qs_root      <- file.path(proc_data_dir, "quarter-sections")
 
 ################### FILES ###################
 
@@ -57,6 +58,8 @@ sa <- rast(sa_file)
 # print raster details 
 origin(sa)
 sa
+
+plot(sa)
 
 ################### ALIGN SHAPEFILES ###################
 
@@ -183,7 +186,7 @@ writeRaster(ecoprov_rast, ecoprov_out_path, datatype = "INT1U",
             #NAflag = 255,
             overwrite = TRUE)
 
-#------ Rasterize CCS file using CNVC raster as template ------#
+#----------- Rasterize CCS file using CNVC raster as template ----------------#
 ccs_rast <- rasterize(ccs_vect_proj, sa, 
                           field = "CCSUID", 
                           touches = TRUE) # ensures that any cell touched by the polygon is included
@@ -202,6 +205,174 @@ ccs_out_path <- file.path(ccs_root, "ccs_aligned_class_sa_rast.tif")
 writeRaster(ccs_rast, ccs_out_path, datatype = "INT2U", 
             gdal = c("COMPRESS=LZW", "TILED=YES", "BLOCKXSIZE=256", "BLOCKYSIZE=256"),
             NAflag = 65535,
+            overwrite = TRUE)
+
+#--------------- generate quarter section-level raster ---------------#
+
+## V1: aggregate without cropping
+sa_810 <- aggregate(sa, fact = 27, fun = sum)
+
+uid_810 <- init(sa_810, fun = "cell")
+
+# verify alignment 
+res(sa) # 30 x 30
+res(sa_810) # 810 x 810
+
+ext(sa)     # -2321003.3038788857, 1585686.6961211143, 270327.44966590032, 2866497.4496659003 (xmin, xmax, ymin, ymax)
+ext(sa_810) # -2321003.3038788857, 1586436.6961211143, 269637.44966590032, 2866497.4496659003 (xmin, xmax, ymin, ymax)
+
+origin(sa)     # 6.696121 -2.550334
+origin(sa_810) # -353.30388  -92.55033
+
+# reference raster does not divide evenly by 27:
+# rows: 86,539  = 3,205 × 27 + 14
+# cols: 130,223 = 4,823 × 27 + 10
+# last row and column of aggregated cells formed from partial blocks 
+# rather than the full 729 pixels
+
+# check that 810m grid is still perfectly nested within the 30m grid
+# exact integers = coarse grid boundaries fall exactly on the 30 m grid
+(origin(sa_810)[1] - origin(sa)[1]) / 30 # -12
+(origin(sa_810)[2] - origin(sa)[2]) / 30 # -3
+
+# terra expanded the coarse grid outward to complete the last aggregation block:
+((xmin(sa_810) - xmin(sa)) / 30) # 0 = extents are identical after cropping
+((ymin(sa_810) - ymin(sa)) / 30) # -23
+((xmax(sa_810) - xmax(sa)) / 30) # 25
+((ymax(sa_810) - ymax(sa)) / 30) # 0
+
+# Last row and column of 810 m cells contain:
+# - fewer than 729 source cells
+# - padded area outside the original raster extent
+# - potentially different support area than interior cells
+
+## V2: cropping sa to multiple of 27 before aggregating
+nrow_new <- floor(nrow(sa)/27) * 27
+ncol_new <- floor(ncol(sa)/27) * 27
+
+sa_crop <- crop(
+  sa,
+  ext(
+    xmin(sa),
+    xmin(sa) + ncol_new * 30,
+    ymin(sa),
+    ymin(sa) + nrow_new * 30))
+
+sa_crop
+# class       : SpatRaster
+# size        : 86535, 130221, 1  (nrow, ncol, nlyr)
+# resolution  : 30, 30  (x, y)
+# extent      : -2321003, 1585627, 270327.4, 2866377  (xmin, xmax, ymin, ymax)
+# coord. ref. : North_America_Albers_Equal_Area_Conic (ESRI:102008)
+# source      : spat_3f5cc3b1f7cf7_259532_o8up7yuDdJ6XHBX.tif
+# varname     : class_study_area_aligned_cnvc_Dec2025
+# name        : layer
+# min value   :     1
+# max value   :     1
+
+origin(sa_crop) # 6.696121 -2.550334
+ext(sa_crop) # -2321003.3038788857, 1585626.6961211143, 270327.44966590032, 2866377.4496659003 (xmin, xmax, ymin, ymax)
+
+id30 <- init(sa_crop, "cell")
+id810 <- aggregate(id30, fact = 27, fun = min)
+
+id810
+# class       : SpatRaster
+# size        : 3205, 4823, 1  (nrow, ncol, nlyr)
+# resolution  : 810, 810  (x, y)
+# extent      : -2321003, 1585627, 270327.4, 2866377  (xmin, xmax, ymin, ymax)
+# coord. ref. : North_America_Albers_Equal_Area_Conic (ESRI:102008)
+# source(s)   : memory
+# name        :        cell
+# min value   :           1
+# max value   : 11265288192
+
+res(id810) # 810 810
+ext(id810) # -2321003.3038788857, 1585626.6961211143, 270327.44966590032, 2866377.4496659003 (xmin, xmax, ymin, ymax)
+origin(id810) # -353.3039 -212.5503
+
+plot(id810)
+
+# check that 810m grid is still perfectly nested within the 30m grid
+(origin(id810)[1] - origin(sa_crop)[1]) / 30 # -12
+(origin(id810)[2] - origin(sa_crop)[2]) / 30 # -7
+
+((xmin(id810) - xmin(sa_crop)) / 30) # 0 = extents are identical after cropping
+((ymin(id810) - ymin(sa_crop)) / 30)
+((xmax(id810) - xmax(sa_crop)) / 30)
+((ymax(id810) - ymax(sa_crop)) / 30)
+
+## V3: keep study area mask - retain only cells where all 729 pixels are within study area
+
+# Count valid 30 m cells per 810 m block
+valid_count <- aggregate(!is.na(sa_crop), fact = 27, fun = sum)
+
+# Create unique 810 m IDs
+id810_2 <- aggregate(init(sa_crop, "cell"), fact = 27, fun = min)
+
+# Retain only blocks with all 729 cells present
+id810_full <- ifel(valid_count == 729, id810_2, NA)
+
+# create sequential IDs for every 810 m cell
+id810_small <- init(valid_count, "cell")
+
+# keep only fully valid cells
+id810_fin <- ifel(valid_count == 729, id810_small, NA)
+
+plot(id810_full)
+plot(id810_fin)
+
+id810_fin
+# class       : SpatRaster
+# size        : 3205, 4823, 1  (nrow, ncol, nlyr)
+# resolution  : 810, 810  (x, y)
+# extent      : -2321003, 1585627, 270327.4, 2866377  (xmin, xmax, ymin, ymax)
+# coord. ref. : North_America_Albers_Equal_Area_Conic (ESRI:102008)
+# source(s)   : memory
+# name        :    layer
+# min value   :     4825
+# max value   : 15452225
+
+id810_full
+# class       : SpatRaster
+# size        : 3205, 4823, 1  (nrow, ncol, nlyr)
+# resolution  : 810, 810  (x, y)
+# extent      : -2321003, 1585627, 270327.4, 2866377  (xmin, xmax, ymin, ymax)
+# coord. ref. : North_America_Albers_Equal_Area_Conic (ESRI:102008)
+# source(s)   : memory
+# name        :       layer
+# min value   :     3515995
+# max value   : 11261754368
+
+res(id810_fin) # 810 810
+ext(id810_fin) # -2321003.3038788857, 1585626.6961211143, 270327.44966590032, 2866377.4496659003 (xmin, xmax, ymin, ymax)
+origin(id810_fin) # -353.3039 -212.5503
+
+# check whether original sa and new version align on origin
+# exact integers = coarse grid boundaries fall exactly on the 30 m grid
+(origin(id810_fin)[1] - origin(sa)[1]) / 30 # -12
+(origin(id810_fin)[2] - origin(sa)[2]) / 30 # -7
+
+# 0 = extents are identical after cropping
+((xmin(id810_fin) - xmin(sa)) / 30) # 0
+((ymin(id810_fin) - ymin(sa)) / 30) # 0
+((xmax(id810_fin) - xmax(sa)) / 30) # -2 (lost 2 columns when cropping 130223 -> 130221)
+((ymax(id810_fin) - ymax(sa)) / 30) # -4 (lost 4 rows when cropping 86539 -> 86535)
+
+# check alignment another way
+xy <- xyFromCell(id810_fin, 1)
+cellFromXY(sa, xy) # 2213805 - center of first 810m cell falls inside a valid 30m cell of sa
+
+cells <- sample(ncell(id810_fin), 1000)
+xy <- xyFromCell(id810_fin, cells)
+sa_cells <- cellFromXY(sa, xy)
+all(!is.na(sa_cells)) # TRUE - every sampled 810m cell center landed on a valid cell in sa
+
+# Save the raster as 32-bit signed integer integer
+qs_out_path <- file.path(qs_root, "quarter_section_810m_aligned_class_sa_rast.tif")
+writeRaster(id810_fin, qs_out_path, datatype = "INT4S", 
+            gdal = c("COMPRESS=LZW", "TILED=YES", "BLOCKXSIZE=256", "BLOCKYSIZE=256"),
+            NAflag = -2147483648,
             overwrite = TRUE)
 
 ############################################################
