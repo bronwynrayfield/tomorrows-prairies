@@ -266,6 +266,8 @@ writeRaster(luts_algn_binary, luts_binary_out_path, datatype = "INT1U",
             NAflag = 255,
             overwrite = TRUE)
 
+#-------------------- CROP AS TAME ----------------------#
+
 # reclassify to binary - CROPLAND CLASS AS TAME
 luts_algn_binary <- classify(luts_merged_algn, 
                              rcl = matrix(c(21, 0, # Settlement
@@ -320,6 +322,35 @@ writeRaster(luts_algn_binary, luts_binary_out_path, datatype = "INT1U",
             NAflag = 255,
             overwrite = TRUE)
 
+# crop/mask to study area 
+
+# load the aligned merged raster
+luts_algn_binary_file <- file.path(luts_aligned_dir, "aafc_luts_merged_reproj_algn_binary_croplandastame.tif")
+luts_algn_binary <- rast(luts_algn_binary_file)
+plot(luts_algn_binary)
+luts_algn_binary
+
+crop_ext <- ext(sa)
+
+# crop binary raster to study area
+luts_bin_sa <- crop(luts_algn_binary, crop_ext)
+luts_bin_sa
+plot (luts_bin_sa)
+
+# mask to study area
+luts_bin_masked <- mask(luts_bin_sa, sa)
+luts_bin_masked
+plot(luts_bin_masked)
+
+# Save the raster as 8-bit unsigned integer
+luts_bin_sa_out_path <- file.path(luts_mask_dir, "luts30_reproj_algn_binary_masked_croplandastame.tif")
+writeRaster(luts_bin_masked, luts_bin_sa_out_path, datatype = "INT1U", 
+            gdal = c("COMPRESS=LZW", "TILED=YES", "BLOCKXSIZE=256", "BLOCKYSIZE=256"),
+            NAflag = 255,
+            overwrite = TRUE)
+
+#---------------------- TRICLASS ---------------------#
+
 # reclassify to triclass - CROPLAND CLASS AS TAME
 luts_algn_natvtam <- classify(luts_merged_algn, 
                              rcl = matrix(c(21, 0, # Settlement
@@ -367,7 +398,7 @@ luts_algn_natvtam <- classify(luts_merged_algn,
 luts_algn_natvtam
 plot(luts_algn_natvtam)
 
-# reclassify to triclass - CROPLAND CLASS AS NON-GRASS
+# reclassify to triclass - CROPLAND CLASS AS NON-GRASS (NATIVE ONLY)
 luts_algn_nat <- classify(luts_merged_algn, 
                               rcl = matrix(c(21, 0, # Settlement
                                              22, 0, # High Reflectance Settlement
@@ -428,7 +459,36 @@ writeRaster(luts_algn_natvtam, luts_nt_out_path, datatype = "INT1U",
             NAflag = 255,
             overwrite = TRUE)
 
-# Load study area raster
+# crop/mask to study area 
+
+# load the aligned merged raster
+luts_algn_natvtam_file <- file.path(luts_aligned_dir, "aafc_luts_merged_reproj_algn_natvtam_croplandastame.tif")
+luts_algn_natvtam <- rast(luts_algn_natvtam_file)
+plot(luts_algn_natvtam)
+luts_algn_natvtam
+
+crop_ext <- ext(sa)
+
+# crop native v tame raster to study area
+luts_nt_sa <- crop(luts_algn_natvtam, crop_ext)
+luts_nt_sa
+plot (luts_nt_sa)
+
+# mask to study area
+luts_nt_masked <- mask(luts_nt_sa, sa)
+luts_nt_masked
+plot(luts_nt_masked)
+
+# Save the raster as 8-bit unsigned integer
+luts_nt_sa_out_path <- file.path(luts_mask_dir, "luts30_reproj_algn_natvtam_masked_croplandastame.tif")
+writeRaster(luts_nt_masked, luts_nt_sa_out_path, datatype = "INT1U", 
+            gdal = c("COMPRESS=LZW", "TILED=YES", "BLOCKXSIZE=256", "BLOCKYSIZE=256"),
+            NAflag = 255,
+            overwrite = TRUE)
+
+#-------------- pilot area ---------------#
+
+# Load pilot area raster
 pa <- rast(pa_file)
 
 # print raster details 
