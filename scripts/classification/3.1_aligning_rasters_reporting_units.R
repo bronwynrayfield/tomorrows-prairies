@@ -22,21 +22,23 @@ terraOptions(tempdir = "R:/CanadianGrasslands/WG_classification/scratch")
 sa_dir <- "R:/CanadianGrasslands/processeddatasets/studyarea"
 
 # grasslands
-#raw_data_dir  <- "R:/CanadianGrasslands/processeddatasets/boundaries/national-ecological-framework-for-canada"
-proc_data_dir <- "R:/CanadianGrasslands/processeddatasets/boundaries/national-ecological-framework-for-canada"
+raw_data_dir  <- "R:/CanadianGrasslands/existingdatasets/Boundaries"
+proc_nefc_dir <- "R:/CanadianGrasslands/processeddatasets/boundaries/national-ecological-framework-for-canada"
 proc_data_dir <- "R:/CanadianGrasslands/processeddatasets/boundaries"
 
 # file directories
-ecodist_root <- file.path(proc_data_dir, "Ecodistricts")
-ecoreg_root  <- file.path(proc_data_dir, "Ecoregions")
-ecoprov_root <- file.path(proc_data_dir, "Ecoprovinces")
-ccs_root     <- file.path(proc_data_dir, "census-consolidated-subdivisions")
+ecodist_root <- file.path(proc_nefc_dir, "Ecodistricts")
+ecoreg_root  <- file.path(proc_nefc_dir, "Ecoregions")
+ecoprov_root <- file.path(proc_nefc_dir, "Ecoprovinces")
 qs_root      <- file.path(proc_data_dir, "quarter-sections")
+ccs_root     <- file.path(proc_data_dir, "census-consolidated-subdivisions")
+car_root     <- file.path(proc_data_dir, "census-agricultural-regions")
 
 ################### FILES ###################
 
 # Study Area
 sa_file <- file.path(sa_dir, "class_study_area_aligned_cnvc_Dec2025.tif")
+pe_file <- file.path(sa_dir, "modelling_study_area_aligned_cnvc_Jan2026.tif")
 
 # ecodistrict shapefile
 ecodist_file <- file.path(ecodist_root, "ecodistricts_clean_aligned_Oct2026.shp")
@@ -48,7 +50,11 @@ ecoreg_file <- file.path(ecoreg_root, "ecoregions_clean_classSA_Oct2026.shp")
 ecoprov_file <- file.path(ecoprov_root, "ecoprovince_clean_classSA_Oct2026.shp")
 
 # CCS shapefile
-ccs_file <- file.path(ccs_root, "CCS_2021_aligned_class_sa.shp")
+#ccs_file <- file.path(ccs_root, "CCS_2021_aligned_class_sa.shp")
+ccs_file <- file.path(ccs_root, "lccs000b21a_e_classSA.shp")
+
+# CAR shapefile
+car_file <- file.path(car_root, "lcar000b21a_e_classSA.shp")
 
 #------ use study area file as snap raster ------#
 
@@ -60,6 +66,11 @@ origin(sa)
 sa
 
 plot(sa)
+
+pe <- rast(pe_file)
+pe
+plot(pe)
+origin(pe)
 
 ################### ALIGN SHAPEFILES ###################
 
@@ -107,13 +118,72 @@ ccs_vect <- vect(ccs_file)
 plot(ccs_vect)
 ccs_vect
 
+# class       : SpatVector
+# geometry    : polygons
+# dimensions  : 908, 8  (geometries, attributes)
+# extent      : 3690783, 7580952, 659305, 3539989  (xmin, xmax, ymin, ymax)
+# source      : lccs000b21a_e_classSA.shp
+# coord. ref. : NAD83 / Statistics Canada Lambert (EPSG:3347)
+# names       :  CCSUID            DGUID           CCSNAME LANDAREA PRUID num_parts Shape_Leng  Shape_Area
+# type        :   <chr>            <chr>             <chr>    <num> <chr>     <num>      <num>       <num>
+# values      : 2471015 2021S05022471015 Saint-TÃ©lesphore  78.5762    24         1    29012.7 1.07715e+07
+#               2471115 2021S05022471115   Sainte-Justine~  84.5866    24         1    1648.63      128309
+#               2476008 2021S05022476008   Saint-AndrÃ©-d~  97.6893    24         7    1185.03     76895.1
+
 # Reproject CCS shapefile to match reference raster CRS
 ccs_vect_proj <- project(ccs_vect, sa)
 ccs_vect_proj
 plot(ccs_vect_proj)
 
+# class       : SpatVector
+# geometry    : polygons
+# dimensions  : 908, 8  (geometries, attributes)
+# extent      : -2320811, 1585686, 271563.3, 2866404  (xmin, xmax, ymin, ymax)
+# coord. ref. : North_America_Albers_Equal_Area_Conic (ESRI:102008)
+# names       :  CCSUID            DGUID           CCSNAME LANDAREA PRUID num_parts Shape_Leng  Shape_Area
+# type        :   <chr>            <chr>             <chr>    <num> <chr>     <num>      <num>       <num>
+# values      : 2471015 2021S05022471015 Saint-TÃ©lesphore  78.5762    24         1    29012.7 1.07715e+07
+#               2471115 2021S05022471115   Sainte-Justine~  84.5866    24         1    1648.63      128309
+#               2476008 2021S05022476008   Saint-AndrÃ©-d~  97.6893    24         7    1185.03     76895.1
+
 # Export aligned shapefile
-writeVector(ccs_vect_proj, file.path(ccs_root, "ccs_clean_reproj.shp"))
+writeVector(ccs_vect_proj, file.path(ccs_root, "ccs_reproj_classSA.shp"))
+
+#------ CAR ------#
+car_vect <- vect(car_file)
+plot(car_vect)
+car_vect
+
+# class       : SpatVector
+# geometry    : polygons
+# dimensions  : 47, 9  (geometries, attributes)
+# extent      : 3690783, 7580952, 659305, 3539989  (xmin, xmax, ymin, ymax)
+# source      : lcar000b21a_e_classSA.shp
+# coord. ref. : NAD83 / Statistics Canada Lambert (EPSG:3347)
+# names       : CARUID         DGUID        CARENAME        CARFNAME LANDAREA PRUID num_parts Shape_Leng  Shape_Area
+# type        :  <chr>         <chr>           <chr>           <chr>    <num> <chr>     <num>      <num>       <num>
+# values      :   2408 2021S05012408       Outaouais       Outaouais  30457.5    24         1     448160 2.27489e+08
+#                 2409 2021S05012409     Laurentides     Laurentides  20557.4    24        47    64054.9  3.5877e+07
+#                 2410 2021S05012410 Abitibi-TÃ©mis~ Abitibi-TÃ©mis~   764632    24     10534
+
+# Reproject CCS shapefile to match reference raster CRS
+car_vect_proj <- project(car_vect, sa)
+car_vect_proj
+plot(car_vect_proj)
+
+# class       : SpatVector
+# geometry    : polygons
+# dimensions  : 47, 9  (geometries, attributes)
+# extent      : -2320811, 1585686, 271563.3, 2866404  (xmin, xmax, ymin, ymax)
+# coord. ref. : North_America_Albers_Equal_Area_Conic (ESRI:102008)
+# names       : CARUID         DGUID        CARENAME        CARFNAME LANDAREA PRUID num_parts Shape_Leng  Shape_Area
+# type        :  <chr>         <chr>           <chr>           <chr>    <num> <chr>     <num>      <num>       <num>
+# values      :   2408 2021S05012408       Outaouais       Outaouais  30457.5    24         1     448160 2.27489e+08
+#                 2409 2021S05012409     Laurentides     Laurentides  20557.4    24        47    64054.9  3.5877e+07
+#                 2410 2021S05012410 Abitibi-TÃ©mis~ Abitibi-TÃ©mis~   764632    24     10534 
+
+# Export aligned shapefile
+writeVector(car_vect_proj, file.path(car_root, "car_reproj_classSA.shp"))
 
 ################### ALIGN RASTERS ###################
 
@@ -192,17 +262,92 @@ ccs_rast <- rasterize(ccs_vect_proj, sa,
                           touches = TRUE) # ensures that any cell touched by the polygon is included
 
 # print raster details 
-origin(ccs_rast)
+origin(ccs_rast) # 6.696121 -2.550334
 ccs_rast
 plot(ccs_rast)
+
+# class       : SpatRaster
+# size        : 86539, 130223, 1  (nrow, ncol, nlyr)
+# resolution  : 30, 30  (x, y)
+# extent      : -2321003, 1585687, 270327.4, 2866497  (xmin, xmax, ymin, ymax)
+# coord. ref. : North_America_Albers_Equal_Area_Conic (ESRI:102008)
+# source      : spat_c34811f212c_49992_o8up7yuDdJ6XHBX.tif
+# varname     : class_study_area_aligned_cnvc_Dec2025
+# categories  : CCSUID
+# name        : CCSUID
+# min value   : 2471015
+# max value   : 6205033
 
 # Make categorical
 #ccs_rast <- as.factor(ccs_rast)
 #plot(ccs_rast)
 
-# Save the raster as 8-bit unsigned integer
+# Save the raster as unsigned integer
 ccs_out_path <- file.path(ccs_root, "ccs_aligned_class_sa_rast.tif")
 writeRaster(ccs_rast, ccs_out_path, datatype = "INT2U", 
+            gdal = c("COMPRESS=LZW", "TILED=YES", "BLOCKXSIZE=256", "BLOCKYSIZE=256"),
+            NAflag = 65535,
+            overwrite = TRUE)
+
+# crop and mask to modelling study area
+ccs_crop <- crop(ccs_rast, pe)
+ccs_mask <- mask(ccs_crop, pe)
+
+ccs_mask
+plot(ccs_mask)
+origin(ccs_mask)
+
+# Save the raster as unsigned integer
+ccs_out_path <- file.path(ccs_root, "ccs_aligned_mod_sa_rast.tif")
+writeRaster(ccs_mask, ccs_out_path, datatype = "INT2U", 
+            gdal = c("COMPRESS=LZW", "TILED=YES", "BLOCKXSIZE=256", "BLOCKYSIZE=256"),
+            NAflag = 65535,
+            overwrite = TRUE)
+
+#----------- Rasterize CAR file using CNVC raster as template ----------------#
+car_rast <- rasterize(car_vect_proj, sa, 
+                      field = "CARUID", 
+                      touches = TRUE) # ensures that any cell touched by the polygon is included
+
+# print raster details 
+origin(car_rast) # 6.696121 -2.550334
+car_rast
+plot(car_rast)
+
+# class       : SpatRaster
+# size        : 86539, 130223, 1  (nrow, ncol, nlyr)
+# resolution  : 30, 30  (x, y)
+# extent      : -2321003, 1585687, 270327.4, 2866497  (xmin, xmax, ymin, ymax)
+# coord. ref. : North_America_Albers_Equal_Area_Conic (ESRI:102008)
+# source      : spat_c34813be4765_49992_zxzxx9jyyx6UnnI.tif
+# varname     : class_study_area_aligned_cnvc_Dec2025
+# categories  : CARUID
+# name        : CARUID
+# min value   :   2408
+# max value   :   6201
+
+# Make categorical
+#car_rast <- as.factor(car_rast)
+#plot(car_rast)
+
+# Save the raster as unsigned integer
+car_out_path <- file.path(car_root, "car_aligned_class_sa_rast.tif")
+writeRaster(car_rast, car_out_path, datatype = "INT2U", 
+            gdal = c("COMPRESS=LZW", "TILED=YES", "BLOCKXSIZE=256", "BLOCKYSIZE=256"),
+            NAflag = 65535,
+            overwrite = TRUE)
+
+# crop and mask to modelling study area
+car_crop <- crop(car_rast, pe)
+car_mask <- mask(car_crop, pe)
+
+car_mask
+plot(car_mask)
+origin(car_mask)
+
+# Save the raster as unsigned integer
+car_out_path <- file.path(car_root, "car_aligned_mod_sa_rast.tif")
+writeRaster(car_mask, car_out_path, datatype = "INT2U", 
             gdal = c("COMPRESS=LZW", "TILED=YES", "BLOCKXSIZE=256", "BLOCKYSIZE=256"),
             NAflag = 65535,
             overwrite = TRUE)

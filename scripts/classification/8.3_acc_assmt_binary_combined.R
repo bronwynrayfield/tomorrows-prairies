@@ -331,7 +331,7 @@ readr::write_csv(confusion_counts_atomic,  file.path(out_dir, "raster_confusion_
 readr::write_csv(per_year_summary_atomic,  file.path(out_dir, "raster_per_year_accuracy_atomic_combined.csv"))
 
 # ----------------------------
-# 13) Accuracy by Ecodistrict
+# 13) Accuracy by ecodistrict
 # ----------------------------
 
 # Ensure ecodistrict column exists
@@ -364,7 +364,7 @@ accuracy_by_ecodistrict_grouped <- combined %>%
   tidyr::unnest_wider(metrics) %>%
   arrange(raster, Ecds_ID)
 
-# ---- OPTIONAL: include matched raster year (atomic finer breakdown) ----
+# ---- Include matched raster year (atomic finer breakdown) ----
 accuracy_by_ecodistrict_year_atomic <- summarize_block(
   combined,
   key_cols = c("raster", "matched_year", "Ecds_ID")
@@ -393,7 +393,69 @@ readr::write_csv(
 )
 
 # ----------------------------
-# 14) Create hierarchical fallbacks for ecodistricts with small N
+# 14) Accuracy by CCS
+# ----------------------------
+
+# Ensure CCS column exists
+if (!"CCS_ID" %in% names(combined)) {
+  stop("CCS_ID column not found in combined.")
+}
+
+# ---- ATOMIC: raster × ecodistrict ----
+accuracy_by_ccs_atomic <- summarize_block(
+  combined,
+  key_cols = c("raster", "CCS_ID")
+) %>%
+  arrange(raster, CCS_ID)
+
+# ---- GROUPED: collapse pli_* -> pli ----
+accuracy_by_ccs_grouped <- combined %>%
+  mutate(raster = raster_group) %>%
+  group_by(raster, CCS_ID) %>%
+  summarise(
+    TP = sum(LC_grass == 1 & pred == 1),
+    TN = sum(LC_grass == 0 & pred == 0),
+    FP = sum(LC_grass == 0 & pred == 1),
+    FN = sum(LC_grass == 1 & pred == 0),
+    N_evaluated = TP + TN + FP + FN,
+    .groups = "drop"
+  ) %>%
+  rowwise() %>%
+  mutate(metrics = list(compute_metrics(TP, TN, FP, FN))) %>%
+  ungroup() %>%
+  tidyr::unnest_wider(metrics) %>%
+  arrange(raster, CCS_ID)
+
+# ---- Include matched raster year (atomic finer breakdown) ----
+accuracy_by_ccs_year_atomic <- summarize_block(
+  combined,
+  key_cols = c("raster", "matched_year", "CCS_ID")
+) %>%
+  rename(raster_year = matched_year) %>%
+  arrange(raster, raster_year, CCS_ID)
+
+#------ Save CSVs -----
+
+# GROUPED
+readr::write_csv(
+  accuracy_by_ccs_grouped,
+  file.path(out_dir, "accuracy_by_ccs_grouped_combinedCIandCM.csv")
+)
+
+# ATOMIC
+readr::write_csv(
+  accuracy_by_ccs_atomic,
+  file.path(out_dir, "accuracy_by_ccs_atomic_combinedCIandCM.csv")
+)
+
+# ATOMIC + YEAR (detailed output)
+readr::write_csv(
+  accuracy_by_ccs_year_atomic,
+  file.path(out_dir, "accuracy_by_ccs_year_atomic_combinedCIandCM.csv")
+)
+
+# ----------------------------
+# 15) Create hierarchical fallbacks for ecodistricts with small N
 # ----------------------------
 
 #---- Define threshold ----
@@ -654,7 +716,7 @@ readr::write_csv(
 )
 
 # ----------------------------
-# 15) Bootstrapping 
+# 16) Bootstrapping 
 # ----------------------------
 # Define bootstrap function
 boot_f1 <- function(df, n_boot = 1000) {
@@ -764,7 +826,7 @@ accuracy_with_fallback_grouped <- accuracy_with_fallback_grouped %>%
   )
 
 # ----------------------------
-# 16) Diagnostics
+# 17) Diagnostics
 # ----------------------------
 
 #-------- Count number of NAs in each metic --------#
@@ -2130,7 +2192,7 @@ accuracy_with_fallback_grouped_cons %>%
 # 81 ngi         672 Mid-Boreal Lowla~   9.3 ecoprovince            1     0 Overall_A~     0     0     0     1
 
 # ----------------------------
-# 16) Export file for consensus mapping
+# 18) Export file for consensus mapping
 # ----------------------------
 
 # Primary metric: F1_grass 

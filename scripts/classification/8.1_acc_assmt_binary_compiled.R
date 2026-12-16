@@ -597,7 +597,7 @@ readr::write_csv(confusion_counts_atomic,  file.path(out_dir, "raster_confusion_
 readr::write_csv(per_year_summary_atomic,  file.path(out_dir, "raster_per_year_accuracy_atomic_compiled.csv"))
 
 # ----------------------------
-# 13) Accuracy by Ecodistrict
+# 13) Accuracy by ecodistrict
 # ----------------------------
 
 # Ensure ecodistrict column exists
@@ -630,7 +630,7 @@ accuracy_by_ecodistrict_grouped <- eval_data %>%
   tidyr::unnest_wider(metrics) %>%
   arrange(raster, Ecds_ID)
 
-# ---- OPTIONAL: include matched raster year (atomic finer breakdown) ----
+# ---- Include matched raster year (atomic finer breakdown) ----
 accuracy_by_ecodistrict_year_atomic <- summarize_block(
   eval_data,
   key_cols = c("raster", "matched_year", "Ecds_ID")
@@ -659,7 +659,69 @@ readr::write_csv(
 )
 
 # ----------------------------
-# 14) Create hierarchical fallbacks for ecodistricts with small N
+# 14) Accuracy by CCS
+# ----------------------------
+
+# Ensure CCS column exists
+if (!"CCS_ID" %in% names(eval_data)) {
+  stop("CCS_ID column not found in eval_data.")
+}
+
+# ---- ATOMIC: raster × ecodistrict ----
+accuracy_by_ccs_atomic <- summarize_block(
+  eval_data,
+  key_cols = c("raster", "CCS_ID")
+) %>%
+  arrange(raster, CCS_ID)
+
+# ---- GROUPED: collapse pli_* -> pli ----
+accuracy_by_ccs_grouped <- eval_data %>%
+  mutate(raster = raster_group) %>%
+  group_by(raster, CCS_ID) %>%
+  summarise(
+    TP = sum(LC_grass == 1 & pred == 1),
+    TN = sum(LC_grass == 0 & pred == 0),
+    FP = sum(LC_grass == 0 & pred == 1),
+    FN = sum(LC_grass == 1 & pred == 0),
+    N_evaluated = TP + TN + FP + FN,
+    .groups = "drop"
+  ) %>%
+  rowwise() %>%
+  mutate(metrics = list(compute_metrics(TP, TN, FP, FN))) %>%
+  ungroup() %>%
+  tidyr::unnest_wider(metrics) %>%
+  arrange(raster, CCS_ID)
+
+# ---- Include matched raster year (atomic finer breakdown) ----
+accuracy_by_ccs_year_atomic <- summarize_block(
+  eval_data,
+  key_cols = c("raster", "matched_year", "CCS_ID")
+) %>%
+  rename(raster_year = matched_year) %>%
+  arrange(raster, raster_year, CCS_ID)
+
+#------ Save CSVs -----
+
+# GROUPED
+readr::write_csv(
+  accuracy_by_ccs_grouped,
+  file.path(out_dir, "accuracy_by_ccs_grouped_compiled.csv")
+)
+
+# ATOMIC
+readr::write_csv(
+  accuracy_by_ccs_atomic,
+  file.path(out_dir, "accuracy_by_ccs_atomic_compiled.csv")
+)
+
+# ATOMIC + YEAR (detailed output)
+readr::write_csv(
+  accuracy_by_ccs_year_atomic,
+  file.path(out_dir, "accuracy_by_ccs_year_atomic_compiled.csv")
+)
+
+# ----------------------------
+# 15) Create hierarchical fallbacks for ecodistricts with small N
 # ----------------------------
 
 #---- Define threshold ----
@@ -853,7 +915,7 @@ readr::write_csv(
 )
 
 # ----------------------------
-# 15) Plots: Overall accuracy (GROUPED and ATOMIC)
+# 16) Plots: Overall accuracy (GROUPED and ATOMIC)
 # ----------------------------
 # GROUPED (legacy) plot
 p_grouped <- ggplot(summary_by_raster_grouped,
@@ -895,7 +957,7 @@ ggsave(file.path(out_dir, "raster_accuracy_plot_atomic.png"),
 #Removed 1 row containing missing values or values outside the scale range (`geom_col()`).
 
 # ----------------------------
-# 16) Console previews
+# 17) Console previews
 # ----------------------------
 cat("\n=== Summary by Raster (GROUPED) ===\n")
 print(summary_by_raster_grouped, n = Inf)

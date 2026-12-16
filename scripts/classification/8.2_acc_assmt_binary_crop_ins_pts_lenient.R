@@ -614,7 +614,7 @@ readr::write_csv(confusion_counts_atomic,  file.path(out_dir, "raster_confusion_
 readr::write_csv(per_year_summary_atomic,  file.path(out_dir, "raster_per_year_accuracy_atomic_lenient.csv"))
 
 # ----------------------------
-# 13) Accuracy by Ecodistrict
+# 13) Accuracy by ecodistrict
 # ----------------------------
 
 # Ensure ecodistrict column exists
@@ -647,7 +647,7 @@ accuracy_by_ecodistrict_grouped <- eval_data %>%
   tidyr::unnest_wider(metrics) %>%
   arrange(raster, Ecds_ID)
 
-# ---- OPTIONAL: include matched raster year (atomic finer breakdown) ----
+# ---- Include matched raster year (atomic finer breakdown) ----
 accuracy_by_ecodistrict_year_atomic <- summarize_block(
   eval_data,
   key_cols = c("raster", "matched_year", "Ecds_ID")
@@ -660,23 +660,85 @@ accuracy_by_ecodistrict_year_atomic <- summarize_block(
 # GROUPED
 readr::write_csv(
   accuracy_by_ecodistrict_grouped,
-  file.path(out_dir, "accuracy_by_ecodistrict_grouped_lenient.csv")
+  file.path(out_dir, "accuracy_by_ecodistrict_grouped_crop_ins_lenient.csv")
 )
 
 # ATOMIC
 readr::write_csv(
   accuracy_by_ecodistrict_atomic,
-  file.path(out_dir, "accuracy_by_ecodistrict_atomic_lenient.csv")
+  file.path(out_dir, "accuracy_by_ecodistrict_atomic_crop_ins_lenient.csv")
 )
 
 # ATOMIC + YEAR (detailed output)
 readr::write_csv(
   accuracy_by_ecodistrict_year_atomic,
-  file.path(out_dir, "accuracy_by_ecodistrict_year_atomic_lenient.csv")
+  file.path(out_dir, "accuracy_by_ecodistrict_year_atomic_crop_ins_lenient.csv")
 )
 
 # ----------------------------
-# 14) Create hierarchical fallbacks for ecodistricts with small N
+# 14) Accuracy by CCS
+# ----------------------------
+
+# Ensure CCS column exists
+if (!"CCS_ID" %in% names(eval_data)) {
+  stop("CCS_ID column not found in eval_data.")
+}
+
+# ---- ATOMIC: raster × ecodistrict ----
+accuracy_by_ccs_atomic <- summarize_block(
+  eval_data,
+  key_cols = c("raster", "CCS_ID")
+) %>%
+  arrange(raster, CCS_ID)
+
+# ---- GROUPED: collapse pli_* -> pli ----
+accuracy_by_ccs_grouped <- eval_data %>%
+  mutate(raster = raster_group) %>%
+  group_by(raster, CCS_ID) %>%
+  summarise(
+    TP = sum(LC_grass == 1 & pred == 1),
+    TN = sum(LC_grass == 0 & pred == 0),
+    FP = sum(LC_grass == 0 & pred == 1),
+    FN = sum(LC_grass == 1 & pred == 0),
+    N_evaluated = TP + TN + FP + FN,
+    .groups = "drop"
+  ) %>%
+  rowwise() %>%
+  mutate(metrics = list(compute_metrics(TP, TN, FP, FN))) %>%
+  ungroup() %>%
+  tidyr::unnest_wider(metrics) %>%
+  arrange(raster, CCS_ID)
+
+# ---- Include matched raster year (atomic finer breakdown) ----
+accuracy_by_ccs_year_atomic <- summarize_block(
+  eval_data,
+  key_cols = c("raster", "matched_year", "CCS_ID")
+) %>%
+  rename(raster_year = matched_year) %>%
+  arrange(raster, raster_year, CCS_ID)
+
+#------ Save CSVs -----
+
+# GROUPED
+readr::write_csv(
+  accuracy_by_ccs_grouped,
+  file.path(out_dir, "accuracy_by_ccs_grouped_crop_ins_lenient.csv")
+)
+
+# ATOMIC
+readr::write_csv(
+  accuracy_by_ccs_atomic,
+  file.path(out_dir, "accuracy_by_ccs_atomic_crop_ins_lenient.csv")
+)
+
+# ATOMIC + YEAR (detailed output)
+readr::write_csv(
+  accuracy_by_ccs_year_atomic,
+  file.path(out_dir, "accuracy_by_ccs_year_atomic_crop_ins_lenient.csv")
+)
+
+# ----------------------------
+# 15) Create hierarchical fallbacks for ecodistricts with small N
 # ----------------------------
 
 #---- Define threshold ----
@@ -858,7 +920,7 @@ readr::write_csv(
 )
 
 # ----------------------------
-# 15) Create rasters of accuracy by ecodistrict
+# 16) Create rasters of accuracy by ecodistrict
 # ----------------------------
 
 summary_by_ecodistrict <- summarize_block(
@@ -996,7 +1058,7 @@ writeRaster(
 )
 
 # ----------------------------
-# 16) Plots: Map by ecodistrict
+# 17) Plots: Map by ecodistrict
 # ----------------------------
 
 # ---- Match CRS to template raster ----
@@ -1127,7 +1189,7 @@ ggsave(
 )
 
 # ----------------------------
-# 17) Plots: Overall accuracy (GROUPED and ATOMIC)
+# 18) Plots: Overall accuracy (GROUPED and ATOMIC)
 # ----------------------------
 # GROUPED (legacy) plot
 p_grouped <- ggplot(summary_by_raster_grouped,
@@ -1166,7 +1228,7 @@ ggsave(file.path(out_dir, "raster_accuracy_plot_atomic_binary_cropins_lenient.pn
        p_atomic, width = 7, height = 5, dpi = 200)
 
 # ----------------------------
-# 17) Console previews
+# 19) Console previews
 # ----------------------------
 cat("\n=== Summary by Raster (GROUPED) ===\n")
 print(summary_by_raster_grouped, n = Inf)
