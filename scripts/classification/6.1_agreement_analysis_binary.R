@@ -53,17 +53,17 @@ FORCE_REBUILD <- TRUE
 #future::plan(sequential)  # Avoids disk contention
 
 ## ---- Settings ---- ##
-meta_file    <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/filepaths_for_spatial_agreement_binary_Dec2026.csv"
+meta_file     <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/filepaths/filepaths_for_spatial_agreement_binary_Dec2026.csv"
 #ecodist_file <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/ecodistricts_clean_rast.tif"
-ecodist_file <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/boundaries/national-ecological-framework-for-canada/Ecodistricts/ecodistricts_clean_rast_Oct2026.tif"
-ccs_file     <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/boundaries/census-consolidated-subdivisions/ccs_aligned_class_sa_rast.tif"
-lookup_file  <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/boundaries/census-consolidated-subdivisions/ccs_aligned_class_sa_rast_lookup.csv"
-pilot_file   <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/pilot-area/pilot_area_aligned_cnvc_Jan2026.tif"
+ecodist_file  <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/boundaries/national-ecological-framework-for-canada/Ecodistricts/ecodistricts_clean_rast_Oct2026.tif"
+ccs_file      <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/boundaries/census-consolidated-subdivisions/ccs_aligned_class_sa_rast.tif"
+lookup_file   <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/boundaries/census-consolidated-subdivisions/ccs_aligned_class_sa_rast_lookup_Dec2026.csv"
+pilot_file    <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/pilot-area/pilot_area_aligned_cnvc_Jan2026.tif"
 #sa_file      <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/study-area/modelling_extent_aligned_cnvc_Jan2026.tif"
-sa_file      <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/study-area/temperate_scope_aligned_cnvc_Apr2026.tif"
-out_dir      <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/results/spatial_agreement_analysis"
-log_dir      <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/logs"
-local_dir    <- file.path(tmp_root, "data")
+sa_file       <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/study-area/temperate_scope_aligned_cnvc_Apr2026.tif"
+out_dir       <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/results/spatial_agreement_analysis"
+log_dir       <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/logs"
+local_dir     <- file.path(tmp_root, "data")
 dir.create(local_dir, showWarnings = FALSE, recursive = TRUE)
 
 ## ---- Message log ---- ##
@@ -282,8 +282,12 @@ download_files <- function(files_named) {
       r <- read_s3_raster(files_named[[nm]])
       
       # crop + mask to pilot
-      r <- crop(r, pilot)
-      r <- mask(r, pilot)
+      #r <- crop(r, pilot)
+      #r <- mask(r, pilot)
+      
+      # crop + mask to study area
+      r <- crop(r, sa)
+      r <- mask(r, sa)
       
       writeRaster(
         r,
@@ -351,16 +355,16 @@ log_msg("Rasters confirmed aligned — skipping resampling")
 #names(aligned_files) <- names(rfiles_local)
 
 ## ---- Load ecodistrict raster ---- ##
-log_msg("Loading pilot-clipped ecodistrict raster")
+log_msg("Loading sa-clipped ecodistrict raster")
 
 ecodist_r <- read_s3_raster(ecodist_file)
 
-if (!compareGeom(template, pilot, stopOnError = FALSE)) {
-  stop("Pilot raster is not aligned with template raster")
+if (!compareGeom(template, sa, stopOnError = FALSE)) {
+  stop("Study area raster is not aligned with template raster")
 }
 
-ecodist_r <- crop(ecodist_r, pilot)
-ecodist_r <- mask(ecodist_r, pilot)
+ecodist_r <- crop(ecodist_r, sa)
+ecodist_r <- mask(ecodist_r, sa)
 
 ecodist_rast <- as.int(ecodist_r)
 
@@ -372,19 +376,19 @@ if (!compareGeom(ecodist_rast, template, stopOnError = FALSE)) {
 log_msg("Loaded ecodistrict raster")
 
 ## ---- Load census consolidated subdivision raster ---- ##
-log_msg("Loading pilot-clipped census consolidated subdivision raster")
+log_msg("Loading sa-clipped census consolidated subdivision raster")
 
 ccs_r <- read_s3_raster(ccs_file)
 ccs_r
 #plot(ccs_r)
 str(levels(ccs_r))
 
-if (!compareGeom(template, pilot, stopOnError = FALSE)) {
-  stop("Pilot raster is not aligned with template raster")
+if (!compareGeom(template, sa, stopOnError = FALSE)) {
+  stop("Study area raster is not aligned with template raster")
 }
 
-ccs_r <- crop(ccs_r, pilot)
-ccs_r <- mask(ccs_r, pilot)
+ccs_r <- crop(ccs_r, sa)
+ccs_r <- mask(ccs_r, sa)
 
 ccs_rast <- as.int(ccs_r)
 # ccs_rast <- (ccs_r)

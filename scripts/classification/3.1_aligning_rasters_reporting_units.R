@@ -282,6 +282,11 @@ plot(ccs_rast)
 #ccs_rast <- as.factor(ccs_rast)
 #plot(ccs_rast)
 
+# export a lookup table for future analyses
+ccs_lookup <- levels(ccs_rast)[[1]]
+
+write_csv(ccs_lookup, file.path(ccs_root, "ccs_aligned_class_sa_rast_lookup_Dec2026.csv"))
+
 # Save the raster as unsigned integer
 ccs_out_path <- file.path(ccs_root, "ccs_aligned_class_sa_rast.tif")
 writeRaster(ccs_rast, ccs_out_path, datatype = "INT2U", 

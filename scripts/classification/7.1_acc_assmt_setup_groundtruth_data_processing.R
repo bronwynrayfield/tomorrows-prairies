@@ -43,7 +43,7 @@ AB_pts_ngi <- read_excel(AB_pts_ngi_file)
 head(AB_pts_ngi)
 glimpse(AB_pts_ngi)
 
-PP_pts_duc <- st_read(file.path(pt_dir, "from_DUC/DUC_PrairieEcozone_WetlandAndUpland_ValidationPoints/DUC_UplandProjects_ValidationPoints.shp"))
+PP_pts_duc <- st_read(file.path(pt_dir, "from_DUC/DUC_Prairie_UplandProjects_ValidationPointsV2/DUC_Prairie_UplandProjects_ValidationPointsV2.shp"))
 BC_pts_duc <- st_read(file.path(pt_dir, "from_DUC/ON_BC_Wetland_and_Upland_ValidationPoints/DUC_BC_UplandProjects_ValidationPoints.shp"))
 ON_pts_duc <- st_read(file.path(pt_dir, "from_DUC/ON_BC_Wetland_and_Upland_ValidationPoints/DUC_ON_UplandProjects_ValidationPoints.shp"))
 
@@ -211,17 +211,45 @@ unique(ON_pts_duc$LC_Class_N)
 unique(gt_points$LC_Class_N)
 
 # clean up Prairies data
+
 glimpse(PP_pts_duc)
 
-PP_pts_duc <- PP_pts_duc %>%
-  rename(LC_Class_O = CoverType_, Date_Added = Completion) %>%
-  mutate(Source_ID = "DUC_UplandProjects_ValidationPoints", Notes_Text = NA, External_F = NA)
+# summarize
+PP_pts_duc_summary <- PP_pts_duc %>%
+  st_drop_geometry() %>%
+  count(Initiative, CoverType, name = "n") %>%
+  arrange(Initiative, desc(n))
 
+#         Initiative           CoverType     n
+# 1   Restore Upland   Native Non-wooded 77924
+# 2   Restore Upland   Tame Grass/Forage 18811
+# 3   Restore Upland                <NA>    29
+# 4   Restore Upland      Forest / Shrub     1
+# 5   Restore Upland             Wetland     1
+# 6   Retain Upland    Native Non-wooded 51833
+# 7   Retain Upland    Tame Grass/Forage 20460
+# 8   Retain Upland                 <NA>    26
+# 9   Retain Upland              Wetland    16
+# 10  Retain Upland  Barren/un-vegetated     1
+
+# rename and add columns
+PP_pts_duc <- PP_pts_duc %>%
+  rename(LC_Class_O = CoverType, Date_Added = Completion) %>%
+  mutate(Source_ID = "DUC_Prairie_UplandProjects_ValidationPointsV2", Notes_Text = NA, External_F = NA)
+
+# filter out 55 points without a landcover type
+PP_pts_duc <- PP_pts_duc %>%
+  filter(!is.na(LC_Class_O))
+
+# clean landcover types
 PP_pts_duc <- PP_pts_duc %>%
   mutate(
     LC_Class_N = case_when(
       LC_Class_O == "Tame Grass/Forage"   ~ "TAME",
       LC_Class_O == "Native Non-wooded" ~ "NATIVE",
+      LC_Class_O == "Wetland" ~ "WETLAND",
+      LC_Class_O == "Barren/un-vegetated" ~ "BARE",
+      LC_Class_O == "Forest / Shrub" ~ "WOODY",
       #TRUE ~ LC_Class_N   # keep existing values otherwise
     )
   )
@@ -232,8 +260,12 @@ unique(gt_points$LC_Class_N)
 ################# MERGE DATASETS #####################
 
 # Store all point datasets in a list
-pts_list <- list(gt_points, 
-                 SK_pts_ngi1, SK_pts_ngi2, AB_pts_ngi, BC_pts_ngi,
+# pts_list <- list(gt_points, 
+#                  SK_pts_ngi1, SK_pts_ngi2, AB_pts_ngi, BC_pts_ngi,
+#                  BC_pts_duc, ON_pts_duc, PP_pts_duc)
+
+# only use points not in Emily's new dataset
+pts_list <- list(SK_pts_ngi2, AB_pts_ngi, BC_pts_ngi,
                  BC_pts_duc, ON_pts_duc, PP_pts_duc)
 
 # Ensure all datasets have the same CRS
