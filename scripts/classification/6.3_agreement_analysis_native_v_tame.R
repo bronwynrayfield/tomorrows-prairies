@@ -370,8 +370,12 @@ download_files <- function(files_named) {
       r <- read_s3_raster(files_named[[nm]])
       
       # crop + mask to pilot
-      r <- crop(r, pilot)
-      r <- mask(r, pilot)
+      #r <- crop(r, pilot)
+      #r <- mask(r, pilot)
+      
+      # crop + mask to study area
+      r <- crop(r, sa)
+      r <- mask(r, sa)
       
       writeRaster(
         r,
@@ -452,16 +456,19 @@ log_msg("Rasters confirmed aligned — skipping resampling")
 #names(aligned_files) <- names(rfiles_local)
 
 ## ---- Load ecodistrict raster ---- ##
-log_msg("Loading pilot-clipped ecodistrict raster")
+log_msg("Loading sa-clipped ecodistrict raster")
 
 ecodist_r <- read_s3_raster(ecodist_file)
 
-if (!compareGeom(template, pilot, stopOnError = FALSE)) {
-  stop("Pilot raster is not aligned with template raster")
+if (!compareGeom(template, sa, stopOnError = FALSE)) {
+  stop("Study area raster is not aligned with template raster")
 }
 
-ecodist_r <- crop(ecodist_r, pilot)
-ecodist_r <- mask(ecodist_r, pilot)
+#ecodist_r <- crop(ecodist_r, pilot)
+#ecodist_r <- mask(ecodist_r, pilot)
+
+ecodist_r <- crop(ecodist_r, sa)
+ecodist_r <- mask(ecodist_r, sa)
 
 ecodist_rast <- as.int(ecodist_r)
 
@@ -473,16 +480,19 @@ if (!compareGeom(ecodist_rast, template, stopOnError = FALSE)) {
 log_msg("Loaded ecodistrict raster")
 
 ## ---- Load census consolidated subdivision raster ---- ##
-log_msg("Loading pilot-clipped census consolidated subdivision raster")
+log_msg("Loading sa-clipped census consolidated subdivision raster")
 
 ccs_r <- read_s3_raster(ccs_file)
 
-if (!compareGeom(template, pilot, stopOnError = FALSE)) {
-  stop("Pilot raster is not aligned with template raster")
+if (!compareGeom(template, sa, stopOnError = FALSE)) {
+  stop("Study area raster is not aligned with template raster")
 }
 
-ccs_r <- crop(ccs_r, pilot)
-ccs_r <- mask(ccs_r, pilot)
+#ccs_r <- crop(ccs_r, pilot)
+#ccs_r <- mask(ccs_r, pilot)
+
+ccs_r <- crop(ccs_r, sa)
+ccs_r <- mask(ccs_r, sa)
 
 ccs_rast <- as.int(ccs_r)
 
