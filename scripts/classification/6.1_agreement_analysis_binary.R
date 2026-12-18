@@ -41,7 +41,7 @@ library(ggplot2)
 # Set terra options
 terraOptions(
   tempdir = file.path(tmp_root, "terra"),
-  memfrac = 0.6, # could go down to 0.4
+  memfrac = 0.6, 
   progress = 1
 )
 
@@ -53,17 +53,18 @@ FORCE_REBUILD <- TRUE
 #future::plan(sequential)  # Avoids disk contention
 
 ## ---- Settings ---- ##
-meta_file     <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/filepaths/filepaths_for_spatial_agreement_binary_Dec2026.csv"
-#ecodist_file <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/ecodistricts_clean_rast.tif"
-ecodist_file  <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/boundaries/national-ecological-framework-for-canada/Ecodistricts/ecodistricts_clean_rast_Oct2026.tif"
-ccs_file      <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/boundaries/census-consolidated-subdivisions/ccs_aligned_class_sa_rast.tif"
-lookup_file   <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/boundaries/census-consolidated-subdivisions/ccs_aligned_class_sa_rast_lookup_Dec2026.csv"
-pilot_file    <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/pilot-area/pilot_area_aligned_cnvc_Jan2026.tif"
-#sa_file      <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/study-area/modelling_extent_aligned_cnvc_Jan2026.tif"
-sa_file       <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/study-area/temperate_scope_aligned_cnvc_Apr2026.tif"
-out_dir       <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/results/spatial_agreement_analysis"
-log_dir       <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/logs"
-local_dir     <- file.path(tmp_root, "data")
+meta_file       <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/filepaths/filepaths_for_spatial_agreement_binary_Dec2026.csv"
+#ecodist_file   <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/ecodistricts_clean_rast.tif"
+ecodist_file    <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/boundaries/national-ecological-framework-for-canada/Ecodistricts/ecodistricts_clean_rast_Oct2026.tif"
+ecodist_lookup_file <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/boundaries/national-ecological-framework-for-canada/Ecodistricts/ecodistricts_clean_aligned_Oct2026_classSA_lookup.csv"
+ccs_file        <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/boundaries/census-consolidated-subdivisions/ccs_aligned_class_sa_rast.tif"
+ccs_lookup_file <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/boundaries/census-consolidated-subdivisions/ccs_aligned_class_sa_rast_lookup_Dec2026.csv"
+pilot_file      <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/pilot-area/pilot_area_aligned_cnvc_Jan2026.tif"
+#sa_file        <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/study-area/modelling_extent_aligned_cnvc_Jan2026.tif"
+sa_file         <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/study-area/temperate_scope_aligned_cnvc_Apr2026.tif"
+out_dir         <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/results/spatial_agreement_analysis"
+log_dir         <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/logs"
+local_dir       <- file.path(tmp_root, "data")
 dir.create(local_dir, showWarnings = FALSE, recursive = TRUE)
 
 ## ---- Message log ---- ##
@@ -185,19 +186,12 @@ stopifnot(!anyDuplicated(meta$raster))
 log_msg("Metadata rows loaded: ", nrow(meta))
 
 ## ---- Load pilot area ---- ##
-log_msg("Loading pilot area")
-
-# pilot_local <- file.path(local_dir, "pilot_area.tif")
-# 
-# aws.s3::save_object(
-#   object = pilot_file,
-#   file = pilot_local
-# )
+#log_msg("Loading pilot area")
 
 # Read raster
-pilot <- read_s3_raster(pilot_file)
+#pilot <- read_s3_raster(pilot_file)
 
-log_msg("Pilot area loaded")
+#log_msg("Pilot area loaded")
 
 ## ---- Load study area ---- ##
 log_msg("Loading study area")
@@ -314,6 +308,22 @@ download_files <- function(files_named) {
 
 rfiles_local <- download_files(rfiles_s3)
 
+# or if already have rasters dowloaded:
+
+# Define paths to existing local rasters
+rfiles_local <- setNames(
+  file.path(local_dir, paste0(names(rfiles_s3), ".tif")),
+  names(rfiles_s3)
+)
+
+# Verify all expected rasters exist
+missing_files <- rfiles_local[!file.exists(rfiles_local)]
+if (length(missing_files) > 0) {
+  stop("Missing local rasters: ", paste(names(missing_files), collapse = ", "))
+}
+
+log_msg("All local rasters found: ", length(rfiles_local))
+
 log_msg("All rasters downloaded locally")
 
 ## ---- Confirm raster alignment ---- ##
@@ -330,6 +340,18 @@ aligned_ok <- all(sapply(rfiles_local, function(f) {
 if (!aligned_ok) {
   stop("Rasters are NOT perfectly aligned. You must align them.")
 }
+
+check_alignment <- function(r, template, name) {
+  if (!compareGeom(
+    r,
+    template,
+    stopOnError = FALSE
+  )) {
+    stop(name, " is not aligned with template")
+  }
+}
+
+check_alignment(sa, template, "Study area")
 
 message("Rasters confirmed aligned — skipping resampling")
 log_msg("Rasters confirmed aligned — skipping resampling")
@@ -373,6 +395,20 @@ if (!compareGeom(ecodist_rast, template, stopOnError = FALSE)) {
   stop("Ecodistrict raster is not aligned with input rasters")
 }
 
+check_alignment(ecodist_rast, template, "Ecodistrict")
+
+# load lookup file
+s3_uri <- sub("^s3://", "", ecodist_lookup_file)
+
+bucket <- sub("/.*", "", s3_uri)
+key <- sub("^[^/]*/", "", s3_uri)
+
+obj <- s3$get_object(Bucket = bucket, Key = key)
+
+ecodist_lookup <- readr::read_csv(rawConnection(obj$Body), show_col_types = FALSE)
+
+stopifnot(all(c("OBJECTID", "ECODISTRICT_ID") %in% names(ecodist_lookup)))
+
 log_msg("Loaded ecodistrict raster")
 
 ## ---- Load census consolidated subdivision raster ---- ##
@@ -399,11 +435,13 @@ if (!compareGeom(ccs_rast, template, stopOnError = FALSE)) {
   stop("Census consolidated subdivision raster is not aligned with input rasters")
 }
 
+check_alignment(ccs_rast, template, "CCS")
+
 # create lookup table for CCSUIDs
 #ccs_lookup <- levels(ccs_rast)[[1]]
 
 # load lookup file
-s3_uri <- sub("^s3://", "", lookup_file)
+s3_uri <- sub("^s3://", "", ccs_lookup_file)
 
 bucket <- sub("/.*", "", s3_uri)
 key <- sub("^[^/]*/", "", s3_uri)
@@ -433,7 +471,7 @@ log_msg("Creating faceted raster figure")
 plot_stack <- aggregate(r_stack, fact = 20, fun = "modal", na.rm = TRUE)
 
 # convert to data frame
-plot_df <- as.data.frame(plot_stack, xy = TRUE, na.rm = FALSE)
+plot_df <- as.data.frame(plot_stack, xy = TRUE, na.rm = TRUE)
 plot_df <- tidyr::pivot_longer(plot_df, cols = all_of(ras_names), 
                                names_to = "raster", values_to = "value")
 
@@ -460,30 +498,43 @@ log_msg("Faceted raster figure saved")
 log_msg("Initializing ecodistrict count arrays")
 
 # Get unique district IDs (could also delay until first block)
-#district_vals <- as.integer(sort(unique(na.omit(values(ecodist_rast, mat = FALSE)))))
-freq_table_eco <- freq(ecodist_rast)
-district_vals <- as.integer(freq_table_eco$value)
+#ecodist_vals <- as.integer(sort(unique(na.omit(values(ecodist_rast, mat = FALSE)))))
+#freq_table_eco <- freq(ecodist_rast)
+#ecodist_vals <- as.integer(freq_table_eco$value)
 
-if (anyDuplicated(district_vals)) {
+# Initialize ecodistrict IDs from lookup table
+ecodist_vals <- sort(unique(as.integer(ecodist_lookup$OBJECTID)))
+ecodist_vals <- ecodist_vals[!is.na(ecodist_vals)]
+
+if (anyDuplicated(ecodist_vals)) {
   stop("Duplicate district IDs found")
 }
 
+raster_ids_eco <- sort(unique(values(ecodist_rast, mat = FALSE)))
+raster_ids_eco <- raster_ids_eco[!is.na(raster_ids_eco)]
+
+missing_lookup_eco <- setdiff(raster_ids_eco, ecodist_lookup$OBJECTID)
+
+if (length(missing_lookup_eco) > 0) {
+  stop("Ecodistrict raster IDs missing from lookup")
+}
+
 # initialize empty set
-#district_vals <- integer(0)
+#ecodist_vals <- integer(0)
 
-n_districts <- length(district_vals)
+n_ecodist <- length(ecodist_vals)
 
-# Map district IDs → index
-district_index <- setNames(seq_along(district_vals), district_vals)
+# Map ecodistrict IDs → index
+ecodist_index <- setNames(seq_along(ecodist_vals), ecodist_vals)
 
 # Safe indexing
-#district_vals <- as.integer(district_vals)
+#ecodist_vals <- as.integer(ecodist_vals)
 
 # 3D arrays: [raster_i, raster_j, district]
-n11_eco <- array(0, dim = c(n_rasters, n_rasters, n_districts))
-n10_eco <- array(0, dim = c(n_rasters, n_rasters, n_districts))
-n01_eco <- array(0, dim = c(n_rasters, n_rasters, n_districts))
-n00_eco <- array(0, dim = c(n_rasters, n_rasters, n_districts))
+n11_eco <- array(0, dim = c(n_rasters, n_rasters, n_ecodist))
+n10_eco <- array(0, dim = c(n_rasters, n_rasters, n_ecodist))
+n01_eco <- array(0, dim = c(n_rasters, n_rasters, n_ecodist))
+n00_eco <- array(0, dim = c(n_rasters, n_rasters, n_ecodist))
 
 # Count pixels where ecodistrict = NA
 na_district_pixels <- 0
@@ -494,15 +545,28 @@ log_msg("Ecodistrict count arrays intialized")
 log_msg("Initializing CCS count arrays")
 
 # Get unique IDs (could also delay until first block)
-freq_table_ccs <- freq(ccs_rast)
-ccs_vals <- as.integer(freq_table_ccs$value)
+# freq_table_ccs <- freq(ccs_rast)
+# ccs_vals <- as.integer(freq_table_ccs$value)
+
+# Initialize CCS IDs from lookup table
+ccs_vals <- sort(unique(as.integer(ccs_lookup$ID)))
+ccs_vals <- ccs_vals[!is.na(ccs_vals)]
 
 if (anyDuplicated(ccs_vals)) {
   stop("Duplicate CCS IDs found")
 }
 
+raster_ids_ccs <- sort(unique(values(ccs_rast, mat = FALSE)))
+raster_ids_ccs <- raster_ids_ccs[!is.na(raster_ids_ccs)]
+
+missing_lookup_ccs <- setdiff(raster_ids_ccs, ccs_lookup$ID)
+
+if (length(missing_lookup_ccs) > 0) {
+  stop("CCS raster IDs missing from lookup")
+}
+
 # initialize empty set
-#district_vals <- integer(0)
+#ecodist_vals <- integer(0)
 
 n_ccs <- length(ccs_vals)
 
@@ -655,11 +719,11 @@ for (i in 1:total_blocks) {
   vals_eco    <- vals[valid_rows_ecodist, , drop = FALSE]
   vals_ccs    <- vals[valid_rows_ccs, , drop = FALSE]
   
-  districts_block <- districts[valid_rows_ecodist]
+  ecodist_block <- districts[valid_rows_ecodist]
   ccs_block       <- ccs[valid_rows_ccs]
   
   if (nrow(vals_global) == 0) {
-    rm(vals, vals_global, vals_eco, vals_ccs, districts, districts_block, ccs, ccs_block)
+    rm(vals, vals_global, vals_eco, vals_ccs, districts, ecodist_block, ccs, ccs_block)
     gc()
     next
   }
@@ -719,13 +783,13 @@ for (i in 1:total_blocks) {
   }
   
   ## ---- Split by district ---- ##
-  split_idx_eco <- split(seq_len(nrow(vals_eco)), districts_block)
+  split_idx_eco <- split(seq_len(nrow(vals_eco)), ecodist_block)
   
   for (d in names(split_idx_eco)) {
     
     rows <- split_idx_eco[[d]]
     
-    d_id <- district_index[as.character(d)]
+    d_id <- ecodist_index[as.character(d)]
     if (is.na(d_id)) {
       warning("Unknown district encountered: ", d)
       next
@@ -800,7 +864,7 @@ for (i in 1:total_blocks) {
     }
   }
   
-  rm(vals, vals_global, vals_eco, vals_ccs, districts, districts_block, 
+  rm(vals, vals_global, vals_eco, vals_ccs, districts, ecodist_block, 
      ccs, ccs_block, M_global, valid_global, M_eco, valid_eco, M_ccs, valid_ccs)
   
   if (exists("split_idx_eco", inherits = FALSE)) rm(split_idx_eco)
@@ -824,16 +888,18 @@ message("Computing metrics...")
 log_msg("Computing metrics")
 
 message(
-  "First district_vals: ",
-  paste(head(district_vals, 10), collapse = ",")
+  "First ecodist_vals: ",
+  paste(head(ecodist_vals, 10), collapse = ",")
 )
 
 # ecodistrict results
 ecodist_results <- list()
 
-for (d in seq_len(n_districts)) {
+for (d in seq_len(n_ecodist)) {
   
-  d_name <- district_vals[d]
+  d_name <- ecodist_vals[d]
+  
+  ecodistrict_id <- ecodist_lookup$ECODISTRICT_ID[match(d_name, ecodist_lookup$OBJECTID)]
   
   for (i in 1:(n_rasters - 1)) {
     for (j in (i + 1):n_rasters) {
@@ -865,12 +931,18 @@ for (d in seq_len(n_districts)) {
         
         kappa <- ifelse(pe == 1, NA, (po - pe)/(1 - pe))
         
-        precision <- ifelse((tp+fp)==0, NA, tp/(tp+fp))
-        recall    <- ifelse((tp+fn)==0, NA, tp/(tp+fn))
+        # calculate grassland F1 directly instead of using precision and recall
+        # avoids NAs when either precision or recall is undefined -
+        # can overestimate agreement by excluding classes with complete disagreement
+        denom_f1 <- 2*tp + fp + fn
+        f1 <- ifelse(denom_f1 == 0, NA_real_, 2*tp / denom_f1)
         
-        f1 <- ifelse(is.na(precision) | is.na(recall) | (precision+recall==0),
-                     NA,
-                     2*precision*recall/(precision+recall))
+        # precision <- ifelse((tp+fp)==0, NA, tp/(tp+fp))
+        # recall    <- ifelse((tp+fn)==0, NA, tp/(tp+fn))
+        # 
+        # f1 <- ifelse(is.na(precision) | is.na(recall) | (precision+recall==0),
+        #              NA,
+        #              2*precision*recall/(precision+recall))
         
         denom_mcc <- sqrt((tp+fp)*(tp+fn)*(tn+fp)*(tn+fn))
         mcc <- ifelse(denom_mcc==0, NA,
@@ -879,7 +951,7 @@ for (d in seq_len(n_districts)) {
       
       ecodist_results[[length(ecodist_results) + 1]] <- tibble(
         region_type = "ecodistrict",
-        region_id = as.character(d_name),
+        region_id = as.character(ecodistrict_id),
         raster_i = ras_names[i],
         raster_j = ras_names[j],
         n11 = tp,
@@ -939,12 +1011,18 @@ for (c in seq_len(n_ccs)) {
         
         kappa <- ifelse(pe == 1, NA, (po - pe)/(1 - pe))
         
-        precision <- ifelse((tp+fp)==0, NA, tp/(tp+fp))
-        recall    <- ifelse((tp+fn)==0, NA, tp/(tp+fn))
+        # calculate grassland F1 directly instead of using precision and recall
+        # avoids NAs when either precision or recall is undefined -
+        # can overestimate agreement by excluding classes with complete disagreement
+        denom_f1 <- 2*tp + fp + fn
+        f1 <- ifelse(denom_f1 == 0, NA_real_, 2*tp / denom_f1)
         
-        f1 <- ifelse(is.na(precision) | is.na(recall) | (precision+recall==0),
-                     NA,
-                     2*precision*recall/(precision+recall))
+        # precision <- ifelse((tp+fp)==0, NA, tp/(tp+fp))
+        # recall    <- ifelse((tp+fn)==0, NA, tp/(tp+fn))
+        # 
+        # f1 <- ifelse(is.na(precision) | is.na(recall) | (precision+recall==0),
+        #              NA,
+        #              2*precision*recall/(precision+recall))
         
         denom_mcc <- sqrt((tp+fp)*(tp+fn)*(tn+fp)*(tn+fn))
         mcc <- ifelse(denom_mcc==0, NA,
@@ -1003,12 +1081,18 @@ for (i in 1:(n_rasters - 1)) {
       
       kappa <- ifelse(pe == 1, NA, (po - pe)/(1 - pe))
       
-      precision <- ifelse((tp+fp)==0, NA, tp/(tp+fp))
-      recall    <- ifelse((tp+fn)==0, NA, tp/(tp+fn))
+      # calculate grassland F1 directly instead of using precision and recall
+      # avoids NAs when either precision or recall is undefined -
+      # can overestimate agreement by excluding classes with complete disagreement
+      denom_f1 <- 2*tp + fp + fn
+      f1 <- ifelse(denom_f1 == 0, NA_real_, 2*tp / denom_f1)
       
-      f1 <- ifelse(is.na(precision) | is.na(recall) | (precision+recall==0),
-                   NA,
-                   2*precision*recall/(precision+recall))
+      # precision <- ifelse((tp+fp)==0, NA, tp/(tp+fp))
+      # recall    <- ifelse((tp+fn)==0, NA, tp/(tp+fn))
+      # 
+      # f1 <- ifelse(is.na(precision) | is.na(recall) | (precision+recall==0),
+      #              NA,
+      #              2*precision*recall/(precision+recall))
       
       denom_mcc <- sqrt((tp+fp)*(tp+fn)*(tn+fp)*(tn+fn))
       mcc <- ifelse(denom_mcc==0, NA,
@@ -1048,7 +1132,7 @@ validate_spatial_agreement <- function(
     n11_eco, n10_eco, n01_eco, n00_eco,
     n11_ccs, n10_ccs, n01_ccs, n00_ccs,
     pairwise_long,
-    district_vals,
+    ecodist_vals,
     ccs_vals,
     tol = 1e-6
 ) {
@@ -1181,7 +1265,7 @@ validate_spatial_agreement <- function(
   ## ---- 6. Empty districts ---- ##
   if (length(dim(n11_eco)) == 3) {
     
-    district_totals <- sapply(seq_along(district_vals), function(d) {
+    district_totals <- sapply(seq_along(ecodist_vals), function(d) {
       sum(n11_eco[,,d] + n10_eco[,,d] + n01_eco[,,d] + n00_eco[,,d])
       #sum(n11[1,1,d] + n10[1,1,d] + n01[1,1,d] + n00[1,1,d])
     })
@@ -1190,7 +1274,7 @@ validate_spatial_agreement <- function(
     
     if (length(empty_eco) > 0) {
       warning("Empty districts detected: ",
-              paste(district_vals[empty_eco], collapse = ", "))
+              paste(ecodist_vals[empty_eco], collapse = ", "))
     } else {
       message("✓ All districts contain data")
     }
@@ -1256,7 +1340,7 @@ validate_spatial_agreement(
   n11_eco, n10_eco, n01_eco, n00_eco,
   n11_ccs, n10_ccs, n01_ccs, n00_ccs,
   pairwise_long,
-  district_vals,
+  ecodist_vals,
   ccs_vals
 )
 
@@ -1290,7 +1374,7 @@ upload_file_s3 <- function(local_file, s3_path) {
   )
 }
 
-upload_file_s3(out_csv_local, file.path(out_dir, "pairwise_binary_spatial_agreement_ecodist_CCS_16Oct2026.csv"))
+upload_file_s3(out_csv_local, file.path(out_dir, "pairwise_binary_spatial_agreement_ecodist_CCS_18Dec2026.csv"))
 
 # upload plot
 upload_file_s3(facet_png, file.path(out_dir, "input_binary_rasters_faceted_16Oct2026.png"))
