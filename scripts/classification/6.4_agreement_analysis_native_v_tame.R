@@ -969,14 +969,20 @@ for (i in 1:(n_rasters - 1)) {
         FN <- sum(C[k, ]) - TP
         FP <- sum(C[, k]) - TP
         
-        precision <- ifelse((TP + FP) == 0, NA, TP / (TP + FP))
-        recall    <- ifelse((TP + FN) == 0, NA, TP / (TP + FN))
+        # calculate F1 directly instead of using precision and recall
+        # avoids NAs when either precision or recall is undefined -
+        # can overestimate agreement by excluding classes with complete disagreement
+        denom <- 2*TP + FP + FN
+        f1_class[k] <- if (denom == 0) NA_real_ else 2*TP / denom
         
-        f1_class[k] <- ifelse(
-          is.na(precision) | is.na(recall) | (precision + recall == 0),
-          NA,
-          2 * precision * recall / (precision + recall)
-        )
+        #precision <- ifelse((TP + FP) == 0, NA, TP / (TP + FP))
+        #recall    <- ifelse((TP + FN) == 0, NA, TP / (TP + FN))
+        
+        # f1_class[k] <- ifelse(
+        #   is.na(precision) | is.na(recall) | (precision + recall == 0),
+        #   NA,
+        #   2 * precision * recall / (precision + recall)
+        # )
       }
       
       # Macro F1
@@ -1082,14 +1088,20 @@ for (d in seq_len(n_districts)) {
           FN <- sum(C[k, ]) - TP
           FP <- sum(C[, k]) - TP
           
-          precision <- ifelse((TP+FP)==0, NA, TP/(TP+FP))
-          recall    <- ifelse((TP+FN)==0, NA, TP/(TP+FN))
+          # calculate F1 directly instead of using precision and recall
+          # avoids NAs when either precision or recall is undefined -
+          # can overestimate agreement by excluding classes with complete disagreement
+          denom <- 2*TP + FP + FN
+          f1_class[k] <- if (denom == 0) NA_real_ else 2*TP / denom
           
-          f1_class[k] <- ifelse(
-            is.na(precision) | is.na(recall) | (precision+recall)==0,
-            NA,
-            2*precision*recall/(precision+recall)
-          )
+          #precision <- ifelse((TP+FP)==0, NA, TP/(TP+FP))
+          #recall    <- ifelse((TP+FN)==0, NA, TP/(TP+FN))
+          
+          # f1_class[k] <- ifelse(
+          #   is.na(precision) | is.na(recall) | (precision+recall)==0,
+          #   NA,
+          #   2*precision*recall/(precision+recall)
+          # )
         }
         
         f1_macro <- if (all(is.na(f1_class))) NA_real_ else mean(f1_class, na.rm = TRUE)
@@ -1197,14 +1209,20 @@ for (c in seq_len(n_ccs)) {
           FN <- sum(C[k, ]) - TP
           FP <- sum(C[, k]) - TP
           
-          precision <- ifelse((TP+FP)==0, NA, TP/(TP+FP))
-          recall    <- ifelse((TP+FN)==0, NA, TP/(TP+FN))
+          # calculate F1 directly instead of using precision and recall
+          # avoids NAs when either precision or recall is undefined -
+          # can overestimate agreement by excluding classes with complete disagreement
+          denom <- 2*TP + FP + FN
+          f1_class[k] <- if (denom == 0) NA_real_ else 2*TP / denom
           
-          f1_class[k] <- ifelse(
-            is.na(precision) | is.na(recall) | (precision+recall)==0,
-            NA,
-            2*precision*recall/(precision+recall)
-          )
+          #precision <- ifelse((TP+FP)==0, NA, TP/(TP+FP))
+          #recall    <- ifelse((TP+FN)==0, NA, TP/(TP+FN))
+          
+          # f1_class[k] <- ifelse(
+          #   is.na(precision) | is.na(recall) | (precision+recall)==0,
+          #   NA,
+          #   2*precision*recall/(precision+recall)
+          # )
         }
         
         f1_macro <- if (all(is.na(f1_class))) NA_real_ else mean(f1_class, na.rm = TRUE)

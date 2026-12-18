@@ -531,11 +531,13 @@ writeRaster(id810_fin, qs_out_path, datatype = "INT4S",
 ###### Check for mismatches in ecological unit nesting ######
 
 # This is a metadata validation, not a spatial validation of boundary alignment
+# Uses count() and slice_max() to identify the most frequently occurring parent 
+#    for each ecological unit
 
 # Read shapefile
 #nef <- st_read("R:/CanadianGrasslands/processeddatasets/boundaries/national-ecological-framework-for-canada/Ecodistricts/archive/ecodistricts_clean_Jun2026.shp")
 #nef <- st_read("R:/CanadianGrasslands/processeddatasets/boundaries/national-ecological-framework-for-canada/Ecodistricts/ecodistricts_clean_class_sa.shp")
-nef <- st_read("R:/CanadianGrasslands/processeddatasets/boundaries/national-ecological-framework-for-canada/Ecodistricts/ecodistricts_clean_aligned_Oct2026.shp")
+nef <- st_read("R:/CanadianGrasslands/processeddatasets/boundaries/national-ecological-framework-for-canada/Ecodistricts/ecodistricts_class_study_area_Oct2026.shp")
 
 # Drop geometry for checks
 df <- st_drop_geometry(nef)
@@ -644,7 +646,7 @@ violations <- nef %>%
   slice(which(df_check$any_violation))
 
 # Save results
-st_write(violations, file.path(proc_data_dir, "nef_hierarchy_violations_Oct2026.shp"), delete_layer = TRUE)
+st_write(violations, file.path(proc_data_dir, "nef_hierarchy_violations_Oct2026_classSA.shp"), delete_layer = TRUE)
 
 # -----------------------------------------
 # 5. Summary output
@@ -666,3 +668,251 @@ colSums(df_check %>%
                  ecoprov_mismatch,
                  ecodist_to_ecoprov_violation,
                  ecodist_to_ecozone_violation))
+
+#####################################################################
+#####################################################################
+
+# Check for hierarchy violations for CCS/CAR/provinces
+
+# The code below tests three conditions:
+#    - Containment: Every child polygon is entirely contained within exactly one parent polygon.
+#    - Boundary alignment: No child polygon crosses a parent boundary.
+#    - Coverage: The combined child polygons cover the same geographic area as their parents, 
+#                without gaps or overlaps.
+
+# load province shapefile
+prov_file <- "R:/CanadianGrasslands/existingdatasets/Boundaries/census-provinces-2021/lpr_000b21a_e.shp"
+prov <- vect(prov_file)
+
+# Convert to sf and use a common CRS
+CCS <- st_as_sf(ccs_vect_proj)
+CAR <- st_transform(st_as_sf(car_vect_proj), st_crs(CCS))
+prov <- st_transform(st_as_sf(prov), st_crs(CCS))
+
+# Check geometry validity
+sapply(list(CCS = CCS, CAR = CAR, prov = prov), function(x) all(st_is_valid(x)))
+
+# Count invalid geometries in each layer
+sapply(list(CCS = CCS, CAR = CAR, prov = prov), function(x) sum(!st_is_valid(x)))
+
+# Identify invalid polygons
+invalid_ccs <- CCS[!st_is_valid(CCS), ]
+
+# Plot the first invalid polygon
+plot(st_geometry(invalid_ccs[1, ]), col = "lightblue", border = "red")
+
+# Identify reasons for invalidity
+CCS %>% mutate(validity = st_is_valid(geometry, reason = TRUE)) %>%
+  st_drop_geometry() %>% count(validity)
+
+#                                                     validity   n
+# 1 Ring Self-intersection[-265351.582077401 1243244.17378703]   1
+# 2 Ring Self-intersection[-425199.481902382 1257887.94375526]   1
+# 3  Ring Self-intersection[-500299.83332656 1423373.38219775]   1
+# 4 Ring Self-intersection[-683654.978702094 1557619.94050357]   1
+# 5  Ring Self-intersection[1187134.82947533 690833.081268299]   1
+# 6  Ring Self-intersection[1193351.32275183 665355.799691318]   1
+# 7                                             Valid Geometry 902
+
+CAR %>% mutate(validity = st_is_valid(geometry, reason = TRUE)) %>%
+  st_drop_geometry() %>% count(validity)
+
+#                                                    validity  n
+# 1 Ring Self-intersection[1187134.82947533 690833.081268299]  1
+# 2 Ring Self-intersection[1193351.32275183 665355.799691318]  1
+# 3                                            Valid Geometry 45
+
+prov %>% mutate(validity = st_is_valid(geometry, reason = TRUE)) %>%
+  st_drop_geometry() %>% count(validity)
+
+#                                                    validity  n
+# 1  Ring Self-intersection[1193351.32276502 665355.79972051]  1
+# 2 Ring Self-intersection[1247634.73740741 3580027.43866322]  1
+# 3                                            Valid Geometry 11
+
+# Repair invalid geometries
+CCS <- st_make_valid(CCS)
+CAR <- st_make_valid(CAR)
+prov <- st_make_valid(prov)
+
+# Verify repairs
+sapply(list(CCS = CCS, CAR = CAR, prov = prov), function(x) all(st_is_valid(x)))
+
+# define function to check hierarchy
+check_hierarchy <- function(child, parent, tolerance = 10) { # coverage tolerance = 10 m2
+  # Require a projected CRS with metre units
+  stopifnot(!st_is_longlat(child), st_crs(child) == st_crs(parent))
+  
+  # Identify parent polygons that completely cover each child
+  matches <- st_covered_by(child, parent)
+  n_parents <- lengths(matches)
+  
+  # Identify children that intersect multiple parents
+  intersections <- st_intersects(child, parent)
+  n_intersections <- lengths(intersections)
+  
+  # Compare combined geographic coverage
+  child_union <- st_union(st_geometry(child))
+  parent_union <- st_union(st_geometry(parent))
+  missing_area <- st_area(st_difference(parent_union, child_union))
+  extra_area <- st_area(st_difference(child_union, parent_union))
+  
+  # Check overlapping polygons within each layer
+  child_overlap <- st_overlaps(child)
+  parent_overlap <- st_overlaps(parent)
+  
+  # Summarize results
+  summary <- tibble(
+    test = c("Children contained in exactly one parent",
+             "Children intersecting multiple parents",
+             "Missing coverage (m2)",
+             "Extra coverage (m2)",
+             "Overlapping child features",
+             "Overlapping parent features"),
+    value = c(sum(n_parents == 1),
+              sum(n_intersections > 1),
+              as.numeric(missing_area),
+              as.numeric(extra_area),
+              sum(lengths(child_overlap) > 0),
+              sum(lengths(parent_overlap) > 0)),
+    expected = c(nrow(child), 0, 0, 0, 0, 0)
+  )
+  
+  list(
+    summary = summary %>% mutate(pass = abs(value - expected) <=
+                                   if_else(str_detect(test, "coverage"), tolerance, 0)),
+    child_violations = child %>%
+      mutate(n_parents = n_parents, n_intersections = n_intersections) %>%
+      filter(n_parents != 1 | n_intersections > 1),
+    parent_matches = matches
+  )
+}
+
+# Check both hierarchy levels
+
+# CCS should nest within CAR
+ccs_car <- check_hierarchy(CCS, CAR)
+
+# CAR should nest within provinces
+car_prov <- check_hierarchy(CAR, prov)
+
+# View results
+ccs_car$summary
+car_prov$summary
+
+# Inspect problematic features
+ccs_car$child_violations
+car_prov$child_violations
+
+# Identify which hierarchy rules fail
+
+# Combined summary
+bind_rows(
+  ccs_car$summary %>% mutate(hierarchy = "CCS --> CAR"),
+  car_prov$summary %>% mutate(hierarchy = "CAR --> prov")
+) %>%
+  select(hierarchy, everything())
+
+# with or without repairing invalid geometries (1 or 10 m2 tolerance):
+#   hierarchy    test                                       value expected pass 
+# 1 CCS --> CAR  Children contained in exactly one parent     858      908 FALSE
+# 2 CCS --> CAR  Children intersecting multiple parents       453        0 FALSE
+# 3 CCS --> CAR  Missing coverage (m2)                       5485        0 FALSE
+# 4 CCS --> CAR  Extra coverage (m2)                       144146        0 FALSE
+# 5 CCS --> CAR  Overlapping child features               2   e 0        0 FALSE # T after repair
+# 6 CCS --> CAR  Overlapping parent features              0              0 TRUE 
+# 7 CAR --> prov Children contained in exactly one parent 4   e 0       47 FALSE
+# 8 CAR --> prov Children intersecting multiple parents   3.3 e 1        0 FALSE
+# 9 CAR --> prov Missing coverage (m2)                    5.98e12        0 FALSE
+# 10 CAR --> prov Extra coverage (m2)                      1.52e 3        0 FALSE
+# 11 CAR --> prov Overlapping child features               0              0 TRUE 
+# 12 CAR --> prov Overlapping parent features              0              0 TRUE
+
+# plot only CCS polygons that are not completely contained within exactly one CAR
+ccs_violations <- ccs_car$child_violations %>%
+  filter(n_parents != 1)
+
+ggplot() +
+  geom_sf(data = CAR, fill = NA, color = "grey60") +
+  geom_sf(data = ccs_violations, fill = "red", color = "red", alpha = 0.5) +
+  geom_sf_text(data = ccs_violations, aes(label = CCSUID), size = 3, check_overlap = TRUE) +
+  theme_minimal() +
+  labs(title = "CCS polygons violating CAR containment")
+
+# create a lookup table showing which CAR and province contain each CCS
+
+# Identify containing CAR and province for each CCS
+car_matches <- st_covered_by(CCS, CAR)
+prov_matches <- st_covered_by(CCS, prov)
+
+# Create lookup table
+ccs_lookup <- CCS %>%
+  st_drop_geometry() %>%
+  mutate(
+    CAR_row = sapply(car_matches, function(x) if (length(x) == 1) x else NA_integer_),
+    prov_row = sapply(prov_matches, function(x) if (length(x) == 1) x else NA_integer_),
+    n_CAR = lengths(car_matches),
+    n_prov = lengths(prov_matches)
+  ) %>%
+  mutate(
+    CARUID = CAR$CARUID[CAR_row],
+    PRUID = prov$PRUID[prov_row]
+  ) %>%
+  select(CCSUID, CARUID, PRUID, n_CAR, n_prov)
+
+# View table
+View(ccs_lookup)
+
+# CCS polygons not contained within exactly one CAR or province
+ccs_lookup %>%
+  filter(n_CAR != 1 | n_prov != 1)
+
+# Number of CCS polygons per CAR and province
+ccs_lookup %>%
+  count(PRUID, CARUID, name = "n_CCS") %>%
+  arrange(PRUID, CARUID)
+
+# try another way:
+
+# Function to identify parent with greatest area overlap
+get_parent_overlap <- function(child, parent, parent_id) {
+  overlaps <- st_intersection(
+    child %>% mutate(child_row = row_number()) %>% select(child_row),
+    parent %>% select(all_of(parent_id))
+  )
+  
+  overlaps %>%
+    mutate(overlap_area = as.numeric(st_area(geometry))) %>%
+    st_drop_geometry() %>%
+    group_by(child_row) %>%
+    slice_max(overlap_area, n = 1, with_ties = FALSE) %>%
+    ungroup() %>%
+    select(child_row, all_of(parent_id), overlap_area)
+}
+
+# Calculate best-matching CAR and province
+car_overlap <- get_parent_overlap(CCS, CAR, "CARUID")
+prov_overlap <- get_parent_overlap(CCS, prov, "PRUID")
+
+# Create lookup table with overlap percentages
+ccs_lookup_overlap <- CCS %>%
+  mutate(child_row = row_number(),
+         CCS_area = as.numeric(st_area(geometry))) %>%
+  st_drop_geometry() %>%
+  select(child_row, CCSUID, CCS_area) %>%
+  left_join(car_overlap, by = "child_row") %>%
+  rename(CAR_overlap_area = overlap_area) %>%
+  left_join(prov_overlap, by = "child_row") %>%
+  rename(prov_overlap_area = overlap_area) %>%
+  mutate(
+    pct_CAR = 100 * CAR_overlap_area / CCS_area,
+    pct_prov = 100 * prov_overlap_area / CCS_area
+  ) %>%
+  select(CCSUID, CARUID, PRUID, pct_CAR, pct_prov)
+
+# Examine polygons with imperfect overlap
+ccs_lookup_overlap %>%
+  filter(pct_CAR < 99.999 | pct_prov < 99.999)
+
+# export to csv
+write.csv(ccs_lookup_overlap, file.path(ccs_root, "ccs_lookup_table_percentoverlap_Dec2026.csv"))
