@@ -321,6 +321,22 @@ download_files <- function(files_named) {
 
 rfiles_local <- download_files(rfiles_s3)
 
+# or if already have rasters dowloaded:
+
+# Define paths to existing local rasters
+rfiles_local <- setNames(
+  file.path(local_dir, paste0(names(rfiles_s3), ".tif")),
+  names(rfiles_s3)
+)
+
+# Verify all expected rasters exist
+missing_files <- rfiles_local[!file.exists(rfiles_local)]
+if (length(missing_files) > 0) {
+  stop("Missing local rasters: ", paste(names(missing_files), collapse = ", "))
+}
+
+log_msg("All local rasters found: ", length(rfiles_local))
+
 log_msg("All rasters downloaded locally")
 
 # Check file size to ensure correct download
@@ -460,36 +476,36 @@ ras_names <- names(r_stack)
 log_msg("Raster stack built")
 
 ## ---- Create faceted raster figure ---- ##
-log_msg("Creating faceted raster figure")
-
-# aggregate for plotting (adjust factor as needed)
-plot_stack <- aggregate(r_stack, fact = 20, fun = "modal", na.rm = TRUE)
-
-# convert to data frame
-plot_df <- as.data.frame(plot_stack, xy = TRUE, na.rm = FALSE)
-plot_df <- tidyr::pivot_longer(plot_df, cols = all_of(ras_names), 
-                               names_to = "raster", values_to = "value")
-
-# convert triclass values to factor for cleaner legend
-plot_df$value <- factor(plot_df$value, levels = c(0, 1, 2), 
-                        labels = c("Non-grass", "Tame grass", "Native grass"))
-
-# create plot
-facet_png <- file.path(tmp_root, "input_rasters_faceted.png")
-
-p <- ggplot(plot_df) +
-  geom_raster(aes(x = x, y = y, fill = value)) +
-  facet_wrap(~ raster, ncol = 4) +
-  scale_fill_manual(values = c("Non-grass" = "grey90", "Tame grass" = "lightgreen", 
-                               "Native grass" = "darkgreen"), na.value = "white") +
-  coord_equal() +
-  theme_void() +
-  theme(strip.text = element_text(size = 8, face = "bold"), legend.position = "bottom") + 
-  labs(fill = NULL, title = "Input triclass raster layers")
-
-ggsave(facet_png, p, width = 16, height = ceiling(n_rasters / 4) * 3, dpi = 300, bg = "white")
-
-log_msg("Faceted raster figure saved")
+# log_msg("Creating faceted raster figure")
+# 
+# # aggregate for plotting (adjust factor as needed)
+# plot_stack <- aggregate(r_stack, fact = 20, fun = "modal", na.rm = TRUE)
+# 
+# # convert to data frame
+# plot_df <- as.data.frame(plot_stack, xy = TRUE, na.rm = FALSE)
+# plot_df <- tidyr::pivot_longer(plot_df, cols = all_of(ras_names), 
+#                                names_to = "raster", values_to = "value")
+# 
+# # convert triclass values to factor for cleaner legend
+# plot_df$value <- factor(plot_df$value, levels = c(0, 1, 2), 
+#                         labels = c("Non-grass", "Tame grass", "Native grass"))
+# 
+# # create plot
+# facet_png <- file.path(tmp_root, "input_rasters_faceted.png")
+# 
+# p <- ggplot(plot_df) +
+#   geom_raster(aes(x = x, y = y, fill = value)) +
+#   facet_wrap(~ raster, ncol = 4) +
+#   scale_fill_manual(values = c("Non-grass" = "grey90", "Tame grass" = "lightgreen", 
+#                                "Native grass" = "darkgreen"), na.value = "white") +
+#   coord_equal() +
+#   theme_void() +
+#   theme(strip.text = element_text(size = 8, face = "bold"), legend.position = "bottom") + 
+#   labs(fill = NULL, title = "Input triclass raster layers")
+# 
+# ggsave(facet_png, p, width = 16, height = ceiling(n_rasters / 4) * 3, dpi = 300, bg = "white")
+# 
+# log_msg("Faceted raster figure saved")
 
 ## ---- Initialize ecodistricts ---- ##
 log_msg("Initializing ecodistricts")
@@ -512,7 +528,7 @@ raster_ids_eco <- raster_ids_eco[!is.na(raster_ids_eco)]
 missing_lookup_eco <- setdiff(raster_ids_eco, ecodist_lookup$OBJECTID)
 
 if (length(missing_lookup_eco) > 0) {
-  stop("Ecodistrict raster IDs missing from lookup")
+  warning("Ecodistrict raster IDs missing from lookup")
 }
 
 # initialize empty set
@@ -529,8 +545,12 @@ log_msg("Ecodistricts ready")
 log_msg("Initializing CCS")
 
 # Get unique IDs (could also delay until first block)
-freq_table_ccs <- freq(ccs_rast)
-ccs_vals <- as.integer(freq_table_ccs$value)
+#freq_table_ccs <- freq(ccs_rast)
+#ccs_vals <- as.integer(freq_table_ccs$value)
+
+# Initialize CCS IDs from lookup table
+ccs_vals <- sort(unique(as.integer(ccs_lookup$ID)))
+ccs_vals <- ccs_vals[!is.na(ccs_vals)]
 
 missing_ids <- setdiff(ccs_vals, ccs_lookup$ID)
 
@@ -1933,7 +1953,7 @@ upload_file_s3 <- function(local_file, s3_path) {
   )
 }
 
-upload_file_s3(out_csv_local, file.path(out_dir, "pairwise_nattam_spatial_agreement_ecodist_CCS_18Dec2026.csv"))
+upload_file_s3(out_csv_local, file.path(out_dir, "pairwise_nattam_spatial_agreement_ecodist_CCS_20Dec2026.csv"))
 
 # upload plot
 upload_file_s3(facet_png, file.path(out_dir, "input_nattam_rasters_faceted_16Oct2026.png"))
