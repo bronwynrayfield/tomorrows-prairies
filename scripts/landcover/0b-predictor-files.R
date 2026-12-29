@@ -47,7 +47,7 @@ predictor_files <- c(
 
   # socio-economic
   net_return       = tagged_path("./processeddatasets", canfax_filepath, "canfax_nt_b_25_2005-2009", "modelling-extent"),
-  dist_to_elevator = tagged_path("./processeddatasets", elevator_filepath, "dist_to_elevator", "modelling-extent"),
+  dist_to_elevator = tagged_path("./processeddatasets", grain_elevator2010_filepath, "dist_to_elevator", "modelling-extent"),
   dist_to_road     = tagged_path("./processeddatasets", road_filepath, "dist_to_road", "modelling-extent"),
   dist_to_rail     = tagged_path("./processeddatasets", rail_filepath, "dist_to_rail", "modelling-extent"),
   # d_irig     = tagged_path("./processeddatasets", ..., "modelling-extent"),
@@ -103,7 +103,7 @@ predictor_labels <- c(
   
   # socio-economic
   net_return   = "Net returns of cropping (CAD)",
-  dist_to_elevator   = "Distance to process elevator (km)",
+  dist_to_elevator   = "Distance to grain elevator (km)",
   dist_to_road       = "Distance to road (km)",
   dist_to_rail       = "Distance to railway (km)",
   dist_to_popctr     = "Distance to population centre (km)",
@@ -124,9 +124,17 @@ predictor_labels <- c(
 # Transformed where skew is high AND the predictor carries weight (settl is the largest
 # GLM coefficient for both settlement transitions). ldepth (5.1) has negative values;
 # fors, slope, kp0, tri (2.6-3.3) rank low in both models, so left raw.
+# crop, tame, unprot_grs: logged for shape, not skew. Their effect on native->annual is
+# steep near zero, then levels off (depth-1 boosted trees). 10-fold ecodistrict CV Brier,
+# linear vs logged: native->annual 0.1403 vs 0.1329, native->tame 0.1670 vs 0.1626,
+# tame->annual 0.1964 vs 0.1947; other transitions within 0.0004.
+# log1p(100 * x) = log(x + 0.01) + log(100): same shape as the form tested, and 0 stays 0.
 predictor_transforms <- list(pop_density  = log1p,
                              dist_to_road = log1p,
-                             settl        = \(x) log1p(100 * x))
+                             settl        = \(x) log1p(100 * x),
+                             crop         = \(x) log1p(100 * x),
+                             tame         = \(x) log1p(100 * x),
+                             unprot_grs         = \(x) log1p(100 * x))
 apply_transforms <- function(x) {
   for (v in intersect(names(predictor_transforms), names(x)))
     x[[v]] <- predictor_transforms[[v]](x[[v]])

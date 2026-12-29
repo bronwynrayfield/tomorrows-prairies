@@ -19,6 +19,8 @@
 #     distinct from popctr (Spearman ~0.54 within year)
 #   - Same predictor across years is near-identical (0.94 popctr,
 #     0.97 regctr) - don't use both years of one variable
+#   - I first used process elevators in 2025 but after discussion with the
+#     Socio-economic WG, I ended up using all licensed elevators in 2010 and 2025
 #   - Large elevator threshold 50,000 t (n = 6), at 90th percentile; 
 #     Spearman 0.32 with distance to any elevator
 #   - Canfax z-scored within period: 62% of raw 2024 cells above the 2009 max
@@ -50,9 +52,13 @@ canfax2009 <- st_read(tagged_path("./processeddatasets", canfax_filepath,
 canfax2024 <- st_read(tagged_path("./processeddatasets", canfax_filepath, 
                                   canfax2024_filename, "modelling-extent"))
 
-# Process elevators
+# Process and grain elevators
 elevator <- st_read(tagged_path("./processeddatasets", elevator_filepath, 
                               elevator_filename, "modelling-extent"))
+grain_elevator2010 <- st_read(tagged_path("./processeddatasets", grain_elevator_filepath, 
+                                      grain_elevator2010_filename, "modelling-extent"))
+grain_elevator2025 <- st_read(tagged_path("./processeddatasets", grain_elevator_filepath, 
+                                          grain_elevator2025_filename, "modelling-extent"))
 # Roads
 roads <- rast(tagged_path("./processeddatasets", road_filepath,
                               paste0(road_filename, ".tif"), "modelling-extent"))
@@ -129,98 +135,146 @@ dev.off()
 
 
 # ---- Distance to process elevators ----
-# Run this for plots
-ev <- vect(elevator)
+# We're no longer using process elevators, instead using all licensed elevators (grain elevators below)
+# # Run this for plots
+# ev <- vect(elevator)
+# ev_sa <- ev[!is.na(terra::extract(sa_r, ev)[, 2]), ]
+# 
+# ### Distance to all elevators ###
+# elev_d <- distance(me_r, vect(elevator))   # metres
+# elev_d <- mask(elev_d, me_r)
+# 
+# # Plot
+# elev_d_sa <- mask(crop(elev_d, sa_r), sa_r)
+# #plot(elev_d_sa / 1000, main = "Distance to process elevator (km)", axes=FALSE, box=FALSE)
+# lim <- quantile(spatSample(elev_d_sa / 1000, 2e4, method = "regular",
+#                            na.rm = TRUE)[, 1], c(.02, .98))
+# # clamp() piles the clipped tails onto lim exactly; plot() leaves cells at the
+# # range boundary outside the last colour interval and draws them as NA, so pad
+# # range by 0.1% of the span
+# rng <- lim + c(-1, 1) * diff(lim) * 1e-3
+# png(file.path(fig_dir, "dist_to_elev.png"), width = 2400, height = round(2400 * r), res = 300)
+#   plot(clamp(elev_d_sa / 1000, lim[1], lim[2], values = TRUE),
+#      range = rng, col = hcl.colors(100, "viridis"),
+#      main = "Distance to process elevator (km)", axes = FALSE, box = FALSE)
+#   points(ev_sa, pch = 21, bg = "white", col = "black", lwd = 0.8,
+#        cex = 0.4 + 2 * sqrt(ev_sa$CAP_T / max(ev_sa$CAP_T, na.rm = TRUE)))
+# dev.off()
+# 
+# ### Distance to large elevators ###
+# # Check elevator capacity values
+# sort(elevator$CAP_T)
+# # [1]    200    370    650    800    820   1024   1465   1500   1950   2040   2100   2400   2500   2780   2850   2950   3000   3100   4150   4170   4500   4870   5000   5000   5254   5860   6000   6600   7694
+# # [30]   7900   8250   8400   8500   8500   8700   9390  10000  11030  11750  12000  12125  13000  13230  15390  16800  24000  31570  32000  35000  36252  38300  46800  48990  62700  63500  66470  89330  89640
+# # [59] 107380
+# plot(sort(elevator$CAP_T))
+# # Identify 90th percentile
+# quantile(elevator$CAP_T, 0.9, na.rm = TRUE)
+# # 90% 
+# # 51732
+# # Adjacent values are 48990 and 62700 so use 50000 as threshold
+# 
+# # Threshold from the 90th percentile of CAP_T; no external size class available,
+# # so this is a distributional cut, not a functional one. Fill in value + n here.
+# cap_thresh <- 50000 #quantile(elevator$CAP_T, 0.9, na.rm = TRUE)
+# elev_large <- elevator[!is.na(elevator$CAP_T) & elevator$CAP_T >= cap_thresh, ]
+# elev_large_d <- mask(distance(me_r, vect(elev_large)), me_r)
+# 
+# # Plot
+# elev_large_d_sa <- mask(crop(elev_large_d, sa_r), sa_r)
+# #plot(elev_large_d_sa / 1000, main = "Distance to large process elevator (km)", axes=FALSE, box=FALSE)
+# 
+# # elevator labels
+# lab <- sub(" (Company|Canada|Inc\\.?|Ltd\\.?|Limited).*", "", elev_large$LICENSEE)
+# p <- rep(3, nrow(elev_large))
+# p[c(2, 3, 5)] <- c(1, 3, 4)   # one below, one above
+# 
+# lim <- quantile(spatSample(elev_large_d_sa / 1000, 2e4, method = "regular",
+#                            na.rm = TRUE)[, 1], c(.02, .98))
+# # clamp() piles the clipped tails onto lim exactly; plot() leaves cells at the
+# # range boundary outside the last colour interval and draws them as NA, so pad
+# # range by 0.1% of the span
+# rng <- lim + c(-1, 1) * diff(lim) * 1e-3
+# png(file.path(fig_dir, "dist_to_elev_large.png"), width = 2400, height = round(2400 * r), res = 300)
+#   plot(clamp(elev_large_d_sa / 1000, lim[1], lim[2], values = TRUE),
+#        range = rng, col = hcl.colors(100, "viridis"),
+#        main = "Distance to large process elevator (km)", axes = FALSE, box = FALSE)
+#   points(vect(elev_large), pch = 21, bg = "white", col = "black", lwd = 0.8,
+#          cex = 0.4 + 2 * sqrt(elev_large$CAP_T / max(elev_large$CAP_T, na.rm = TRUE)))
+#   text(vect(elev_large), labels = lab, pos = p, cex = 0.45,
+#        halo = TRUE, hc = "white", hw = 0.15)
+# dev.off()
+# 
+# 
+# # does the threshold matter? - yes!
+# # th <- quantile(elevator$CAP_T, c(0.75, 0.9, 0.95), na.rm = TRUE)
+# # d <- rast(lapply(th, function(t) {
+# #   distance(me_r, vect(elevator[!is.na(elevator$CAP_T) & elevator$CAP_T >= t, ]))
+# # }))
+# # s <- spatSample(c(d, elev_d), 1e5, method = "regular", na.rm = TRUE, as.df = TRUE)
+# # round(cor(s, method = "spearman"), 3)
+# 
+# 
+# ### Capacity of the nearest elevator: voronoi cells are exactly the nearest-point ###
+# # assignment used by distance(), so elev_cap and elev_d refer to the same elevator
+# elev_vor <- voronoi(vect(elevator), bnd = ext(vect(elevator)) + 1e5)
+# elev_cap <- mask(rasterize(elev_vor, me_r, field = "CAP_T"), me_r)
+# 
+# # Plot
+# elev_cap_sa <- mask(crop(elev_cap, sa_r), sa_r)
+# png(file.path(fig_dir, "cap_nearest_elev.png"), width = 2400, height = round(2400 * r), res = 300)
+#   plot(elev_cap_sa / 1000, main = "Capacity of nearest elevator (kt)", axes=FALSE, box=FALSE)
+#   points(ev_sa, pch = 21, bg = "white", col = "black", lwd = 0.8,
+#          cex = 0.4 + 2 * sqrt(ev_sa$CAP_T / max(ev_sa$CAP_T, na.rm = TRUE)))
+# dev.off()
+
+### Distance to grain elevators ###
+# Distance 2010
+elev2010_d <- distance(me_r, vect(grain_elevator2010))   # metres
+elev2010_d <- mask(elev2010_d, me_r)
+
+# Plot
+ev <- vect(grain_elevator2010)
 ev_sa <- ev[!is.na(terra::extract(sa_r, ev)[, 2]), ]
-
-### Distance to all elevators ###
-elev_d <- distance(me_r, vect(elevator))   # metres
-elev_d <- mask(elev_d, me_r)
-
-# Plot
-elev_d_sa <- mask(crop(elev_d, sa_r), sa_r)
-#plot(elev_d_sa / 1000, main = "Distance to process elevator (km)", axes=FALSE, box=FALSE)
-lim <- quantile(spatSample(elev_d_sa / 1000, 2e4, method = "regular",
+elev2010_d_sa <- mask(crop(elev2010_d, sa_r), sa_r)
+#plot(elev2010_d_sa / 1000, main = "Distance to process elevator (km)", axes=FALSE, box=FALSE)
+lim <- quantile(spatSample(elev2010_d_sa / 1000, 2e4, method = "regular",
                            na.rm = TRUE)[, 1], c(.02, .98))
 # clamp() piles the clipped tails onto lim exactly; plot() leaves cells at the
 # range boundary outside the last colour interval and draws them as NA, so pad
 # range by 0.1% of the span
 rng <- lim + c(-1, 1) * diff(lim) * 1e-3
-png(file.path(fig_dir, "dist_to_elev.png"), width = 2400, height = round(2400 * r), res = 300)
-  plot(clamp(elev_d_sa / 1000, lim[1], lim[2], values = TRUE),
+png(file.path(fig_dir, "dist_to_grain_elev2010.png"), width = 2400, height = round(2400 * r), res = 300)
+plot(clamp(elev2010_d_sa / 1000, lim[1], lim[2], values = TRUE),
      range = rng, col = hcl.colors(100, "viridis"),
-     main = "Distance to process elevator (km)", axes = FALSE, box = FALSE)
-  points(ev_sa, pch = 21, bg = "white", col = "black", lwd = 0.8,
-       cex = 0.4 + 2 * sqrt(ev_sa$CAP_T / max(ev_sa$CAP_T, na.rm = TRUE)))
+     main = "Distance to grain elevator 2010 (km)", axes = FALSE, box = FALSE)
+points(ev_sa, pch = 21, bg = "white", col = "black", lwd = 0.8,
+       cex = 0.4 + 2 * sqrt(ev_sa$cap_tonnes / max(ev_sa$cap_tonnes, na.rm = TRUE)))
 dev.off()
 
-### Distance to large elevators ###
-# Check elevator capacity values
-sort(elevator$CAP_T)
-# [1]    200    370    650    800    820   1024   1465   1500   1950   2040   2100   2400   2500   2780   2850   2950   3000   3100   4150   4170   4500   4870   5000   5000   5254   5860   6000   6600   7694
-# [30]   7900   8250   8400   8500   8500   8700   9390  10000  11030  11750  12000  12125  13000  13230  15390  16800  24000  31570  32000  35000  36252  38300  46800  48990  62700  63500  66470  89330  89640
-# [59] 107380
-plot(sort(elevator$CAP_T))
-# Identify 90th percentile
-quantile(elevator$CAP_T, 0.9, na.rm = TRUE)
-# 90% 
-# 51732
-# Adjacent values are 48990 and 62700 so use 50000 as threshold
 
-# Threshold from the 90th percentile of CAP_T; no external size class available,
-# so this is a distributional cut, not a functional one. Fill in value + n here.
-cap_thresh <- 50000 #quantile(elevator$CAP_T, 0.9, na.rm = TRUE)
-elev_large <- elevator[!is.na(elevator$CAP_T) & elevator$CAP_T >= cap_thresh, ]
-elev_large_d <- mask(distance(me_r, vect(elev_large)), me_r)
+# Distance 2025
+elev2025_d <- distance(me_r, vect(grain_elevator2025))   # metres
+elev2025_d <- mask(elev2025_d, me_r)
 
 # Plot
-elev_large_d_sa <- mask(crop(elev_large_d, sa_r), sa_r)
-#plot(elev_large_d_sa / 1000, main = "Distance to large process elevator (km)", axes=FALSE, box=FALSE)
-
-# elevator labels
-lab <- sub(" (Company|Canada|Inc\\.?|Ltd\\.?|Limited).*", "", elev_large$LICENSEE)
-p <- rep(3, nrow(elev_large))
-p[c(2, 3, 5)] <- c(1, 3, 4)   # one below, one above
-
-lim <- quantile(spatSample(elev_large_d_sa / 1000, 2e4, method = "regular",
+ev <- vect(grain_elevator2025)
+ev_sa <- ev[!is.na(terra::extract(sa_r, ev)[, 2]), ]
+elev2025_d_sa <- mask(crop(elev2025_d, sa_r), sa_r)
+#plot(elev2025_d_sa / 1000, main = "Distance to grain elevator 2025 (km)", axes=FALSE, box=FALSE)
+lim <- quantile(spatSample(elev2025_d_sa / 1000, 2e4, method = "regular",
                            na.rm = TRUE)[, 1], c(.02, .98))
 # clamp() piles the clipped tails onto lim exactly; plot() leaves cells at the
 # range boundary outside the last colour interval and draws them as NA, so pad
 # range by 0.1% of the span
 rng <- lim + c(-1, 1) * diff(lim) * 1e-3
-png(file.path(fig_dir, "dist_to_elev_large.png"), width = 2400, height = round(2400 * r), res = 300)
-  plot(clamp(elev_large_d_sa / 1000, lim[1], lim[2], values = TRUE),
-       range = rng, col = hcl.colors(100, "viridis"),
-       main = "Distance to large process elevator (km)", axes = FALSE, box = FALSE)
-  points(vect(elev_large), pch = 21, bg = "white", col = "black", lwd = 0.8,
-         cex = 0.4 + 2 * sqrt(elev_large$CAP_T / max(elev_large$CAP_T, na.rm = TRUE)))
-  text(vect(elev_large), labels = lab, pos = p, cex = 0.45,
-       halo = TRUE, hc = "white", hw = 0.15)
+png(file.path(fig_dir, "dist_to_grain_elev2025.png"), width = 2400, height = round(2400 * r), res = 300)
+plot(clamp(elev2025_d_sa / 1000, lim[1], lim[2], values = TRUE),
+     range = rng, col = hcl.colors(100, "viridis"),
+     main = "Distance to grain elevator 2025 (km)", axes = FALSE, box = FALSE)
+points(ev_sa, pch = 21, bg = "white", col = "black", lwd = 0.8,
+       cex = 0.4 + 2 * sqrt(ev_sa$cap_tonnes / max(ev_sa$cap_tonnes, na.rm = TRUE)))
 dev.off()
-
-
-# does the threshold matter? - yes!
-# th <- quantile(elevator$CAP_T, c(0.75, 0.9, 0.95), na.rm = TRUE)
-# d <- rast(lapply(th, function(t) {
-#   distance(me_r, vect(elevator[!is.na(elevator$CAP_T) & elevator$CAP_T >= t, ]))
-# }))
-# s <- spatSample(c(d, elev_d), 1e5, method = "regular", na.rm = TRUE, as.df = TRUE)
-# round(cor(s, method = "spearman"), 3)
-
-
-### Capacity of the nearest elevator: voronoi cells are exactly the nearest-point ###
-# assignment used by distance(), so elev_cap and elev_d refer to the same elevator
-elev_vor <- voronoi(vect(elevator), bnd = ext(vect(elevator)) + 1e5)
-elev_cap <- mask(rasterize(elev_vor, me_r, field = "CAP_T"), me_r)
-
-# Plot
-elev_cap_sa <- mask(crop(elev_cap, sa_r), sa_r)
-png(file.path(fig_dir, "cap_nearest_elev.png"), width = 2400, height = round(2400 * r), res = 300)
-  plot(elev_cap_sa / 1000, main = "Capacity of nearest elevator (kt)", axes=FALSE, box=FALSE)
-  points(ev_sa, pch = 21, bg = "white", col = "black", lwd = 0.8,
-         cex = 0.4 + 2 * sqrt(ev_sa$CAP_T / max(ev_sa$CAP_T, na.rm = TRUE)))
-dev.off()
-
 
 # ---- Distance to roads ----
 roads_for_dist <- ifel(roads == 1, 1, NA)
@@ -451,6 +505,8 @@ write_rast_tagged(canfax2024_z_sa, "./processeddatasets", canfax_filepath, "canf
 write_rast_tagged(elev_d, "./processeddatasets", elevator_filepath, "dist_to_elevator.tif", "modelling-extent")
 write_rast_tagged(elev_large_d, "./processeddatasets", elevator_filepath, "dist_to_elevator_large.tif", "modelling-extent")
 write_rast_tagged(elev_cap, "./processeddatasets", elevator_filepath, "cap_nearest_elevator.tif", "modelling-extent")
+write_rast_tagged(elev2010_d, "./processeddatasets", grain_elevator_filepath, "dist_to_elevator2010.tif", "modelling-extent")
+write_rast_tagged(elev2025_d, "./processeddatasets", grain_elevator_filepath, "dist_to_elevator2025.tif", "modelling-extent")
 write_rast_tagged(dist_to_road,  "./processeddatasets", road_filepath, "dist_to_road.tif", "modelling-extent")
 write_rast_tagged(dist_to_rail,  "./processeddatasets", rail_filepath, "dist_to_rail.tif", "modelling-extent")
 write_rast_tagged(pc_d_all_2011,  "./processeddatasets", popctr_filepath, "dist_to_popctr2011.tif", "modelling-extent")
@@ -461,7 +517,7 @@ write_rast_tagged(pd_2011, "./processeddatasets", popdens_filepath, "pop_density
 write_rast_tagged(pd_2021, "./processeddatasets", popdens_filepath, "pop_density2021.tif", "modelling-extent")
 
 # ---- Correlation ----
-
+# Quick correlation check on s-e predictors. More formal collinearity screen in 6a (including transformations)
 # Read files back in and check for correlation and ranges across study area extent
 # If reading modelling-extent, need to mask and crop
 # read_sa <- function(...) {
@@ -485,7 +541,7 @@ write_rast_tagged(pd_2021, "./processeddatasets", popdens_filepath, "pop_density
 
 # Read study area files directly
 canfax2009_r <- rast(tagged_path("./processeddatasets", file.path(predictors_filepath, "30m"), "net_return.tif", "study-area"))
-elev_d <- rast(tagged_path("./processeddatasets", file.path(predictors_filepath, "30m"), "dist_to_elevator.tif", "study-area"))
+elev2010_d <- rast(tagged_path("./processeddatasets", file.path(predictors_filepath, "30m"), "dist_to_elevator2010.tif", "study-area"))
 dist_to_road <- rast(tagged_path("./processeddatasets", file.path(predictors_filepath, "30m"), "dist_to_road.tif", "study-area"))
 dist_to_rail <- rast(tagged_path("./processeddatasets", file.path(predictors_filepath, "30m"), "dist_to_rail.tif", "study-area"))
 pc_d_all_2011 <- rast(tagged_path("./processeddatasets", file.path(predictors_filepath, "30m"), "dist_to_popctr2011.tif", "study-area"))
@@ -499,10 +555,10 @@ pd_2011 <- rast(tagged_path("./processeddatasets", file.path(predictors_filepath
 # elev_cap <- rast(tagged_path("./processeddatasets", elevator_filepath, "cap_nearest_elevator.tif", "study-area"))
 
 # Correlation between main s-e predictors
-socio <- c(canfax2009_r, elev_d,
+socio <- c(canfax2009_r, elev2010_d,
            dist_to_road, dist_to_rail,
            pc_d_all_2011, pc_d_core_2011, pd_2011)
-names(socio) <- c("canfax2009", "d_elev", 
+names(socio) <- c("canfax2009", "d_elev2010", 
                   "d_road", "d_rail", "popctr2011",
                   "regctr2011", "popdens2011")
 
@@ -532,15 +588,15 @@ text(rep(seq_len(ncol(m)), each = nrow(m)),
 dev.off()
 
 
-# Correlation between elevator predictors
-ev <- c(elev_d, elev_large_d, elev_cap)
-names(ev) <- c("d_elev", "d_elev_large", "cap_elev")
-s <- spatSample(ev, 1e4, method = "regular", na.rm = TRUE, as.df = TRUE)
-round(cor(s, method = "spearman"), 3)
-#               d_elev d_elev_large cap_elev
-# d_elev        1.000        0.355    0.270
-# d_elev_large  0.355        1.000   -0.284
-# cap_elev      0.270       -0.284    1.000
+# # Correlation between elevator predictors
+# ev <- c(elev_d, elev_large_d, elev_cap)
+# names(ev) <- c("d_elev", "d_elev_large", "cap_elev")
+# s <- spatSample(ev, 1e4, method = "regular", na.rm = TRUE, as.df = TRUE)
+# round(cor(s, method = "spearman"), 3)
+# #               d_elev d_elev_large cap_elev
+# # d_elev        1.000        0.355    0.270
+# # d_elev_large  0.355        1.000   -0.284
+# # cap_elev      0.270       -0.284    1.000
 
 # Check range of dynamic predictors
 ### population and regional centres ###

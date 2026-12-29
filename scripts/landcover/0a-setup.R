@@ -146,6 +146,8 @@ nr_cdd_fut_filename <- paste("nr_cdd", ssp, fut_period, "p50.tif", sep="_")
 canfax2009_filename <- "canfax_results_tbl_2005-2009.shp"
 canfax2024_filename <- "canfax_results_tbl_2020-2024.shp"
 elevator_filename <- "Prairies_ProcessElevators_Aug2026.shp"
+grain_elevator2010_filename <- "grain_elevators_2010-08-01.shp"
+grain_elevator2025_filename <- "grain_elevators_2025-02-01.shp"
 popctr2011_filename <- "gpc_000a11a_e"
 popctr2021_filename <- "lpc_000a21a_e"
 db2011_filename  <- "gdb_000b11a_e"
@@ -211,6 +213,7 @@ climate_filepath <- "climate/CanDCS-M6/geotiff"
 # Socio-economic
 canfax_filepath <- "socio-economic/canfax"
 elevator_filepath <- "socio-economic/process-elevators"
+grain_elevator_filepath <- "socio-economic/grain-elevators"
 popctr_filepath <- "socio-economic/StatsCan Population Centres"
 popdens_filepath  <- "socio-economic/StatsCan Population Density"
 

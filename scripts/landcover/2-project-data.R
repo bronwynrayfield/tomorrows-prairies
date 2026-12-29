@@ -126,8 +126,10 @@ roads_raw <- st_read(file.path("./existingdatasets", capitalize_first(road_filep
 # Canfax net returns
 canfax2009_raw <- st_read(file.path("./existingdatasets", capitalize_first(canfax_filepath), canfax2009_filename))
 canfax2024_raw <- st_read(file.path("./existingdatasets", capitalize_first(canfax_filepath), canfax2024_filename))
-# Process elevators
+# Elevators
 elevator_raw <- st_read(file.path("./existingdatasets", capitalize_first(elevator_filepath), elevator_filename))
+grain_elevator2010_raw <- st_read(file.path("./existingdatasets", capitalize_first(grain_elevator_filepath), grain_elevator2010_filename))
+grain_elevator2025_raw <- st_read(file.path("./existingdatasets", capitalize_first(grain_elevator_filepath), grain_elevator2025_filename))
 # Population centres
 popctr2011_raw <- st_read(file.path("./existingdatasets", capitalize_first(popctr_filepath), paste0(popctr2011_filename, ".shp")))
 popctr2021_raw <- st_read(file.path("./existingdatasets", capitalize_first(popctr_filepath), paste0(popctr2021_filename, ".shp")))
@@ -258,6 +260,8 @@ nr_cdd_fut_reproj <- project(nr_cdd_fut_raw, me_r, method = "bilinear")
 canfax2009_reproj <- st_transform(canfax2009_raw, st_crs(sa))
 canfax2024_reproj <- st_transform(canfax2024_raw, st_crs(sa))
 elevator_reproj <- st_transform(elevator_raw, st_crs(sa))
+grain_elevator2010_reproj <- st_transform(grain_elevator2010_raw, st_crs(sa))
+grain_elevator2025_reproj <- st_transform(grain_elevator2025_raw, st_crs(sa))
 popctr2011_reproj <- st_transform(popctr2011_raw, st_crs(sa))
 popctr2021_reproj <- st_transform(popctr2021_raw, st_crs(sa))
 db2011_reproj <- st_transform(db2011_raw, st_crs(sa))
@@ -340,6 +344,8 @@ write_rast_tagged(nr_cdd_fut_imputed_reproj,     "./processeddatasets", climate_
 write_sf_tagged(canfax2009_reproj, "./processeddatasets", canfax_filepath, canfax2009_filename, "proj-naaea")
 write_sf_tagged(canfax2024_reproj, "./processeddatasets", canfax_filepath, canfax2024_filename, "proj-naaea")
 write_sf_tagged(elevator_reproj, "./processeddatasets", elevator_filepath, elevator_filename, "proj-naaea")
+write_sf_tagged(grain_elevator2010_reproj, "./processeddatasets", grain_elevator_filepath, grain_elevator2010_filename, "proj-naaea")
+write_sf_tagged(grain_elevator2025_reproj, "./processeddatasets", grain_elevator_filepath, grain_elevator2025_filename, "proj-naaea")
 write_sf_tagged(popctr2011_reproj, "./processeddatasets", popctr_filepath, popctr2011_filename, "proj-naaea")
 write_sf_tagged(popctr2021_reproj, "./processeddatasets", popctr_filepath, popctr2021_filename, "proj-naaea")
 write_sf_tagged(db2011_reproj, "./processeddatasets", popdens_filepath, db2011_filename, "proj-naaea")
