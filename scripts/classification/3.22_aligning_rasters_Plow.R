@@ -28,10 +28,13 @@ sa_dir <- "R:/CanadianGrasslands/processeddatasets/studyarea"
 # grasslands
 raw_grass_data_dir <- "R:/CanadianGrasslands/existingdatasets"
 proc_grass_data_dir <- "R:/CanadianGrasslands/WG_Classification/processed"
-out_grass_dir <- "./outputs/grass"
+
+# processed directory
+proc_data_dir <- "R:/CanadianGrasslands/processeddatasets"
 
 # plow directory
-plow_root <- file.path(raw_grass_data_dir, "./Cropland/Plowprint WWF/WWF_Plowprint_2024/Spatial_data/WWF_PP_2024_report_full_extent")
+#plow_root <- file.path(raw_grass_data_dir, "./Cropland/Plowprint WWF/WWF_Plowprint_2024/Spatial_data/WWF_PP_2024_report_full_extent")
+plow_root <- file.path(raw_grass_data_dir, "Cropland/Plowprint WWF/WWF_Plowprint_2026/PPV2_ACI_CumulativeCrop_2024_Albers_Clip")
 plow_aligned_dir <- file.path(proc_grass_data_dir, "wwf_plowprint/aligned")
 plow_cropped_dir <- file.path(proc_grass_data_dir, "wwf_plowprint/cropped")
 plow_masked_dir <- file.path(proc_grass_data_dir, "wwf_plowprint/masked")
@@ -47,8 +50,12 @@ sa_file <- file.path(sa_dir, "class_study_area_aligned_cnvc_Dec2025.tif")
 # CNVC raster
 #cnvc_file <- file.path(raw_grass_data_dir, "ns_cnvc/NatureServe_CNVC_COMPRESSED_20251023.tif")
 
+# Prairies ecozone
+pe_file <- file.path(proc_data_dir, "studyarea/modelling_study_area_aligned_cnvc_Jan2026.tif")
+
 # plow raster
-plow_file <- file.path(plow_root, "WWF_PP_2024_report_full_extent.tif")
+#plow_file <- file.path(plow_root, "WWF_PP_2024_report_full_extent.tif")
+plow_file <- file.path(plow_root, "PPV2_ACI_CumulativeCrop_2024_Albers_Clip.tif")
 
 ##### use study area file as snap raster #####
 
@@ -63,7 +70,7 @@ sa
 
 #----- WWF Plowprint ----#
 
-# Load rasters
+# Load raster - Plowprint 2024
 r_plow <- rast(plow_file)
 
 origin(r_plow) # -6.991082 -5.858173
@@ -352,3 +359,134 @@ writeRaster(
   wopt = list(datatype = "INT2S", gdal = c("COMPRESS=LZW", "TILED=YES", "BIGTIFF=YES"))
 )
 
+####--- ALGIN RASTERS ---#### 
+
+#----- WWF Plowprint ----#
+
+# Load raster - Plowprint 2026
+r_plow <- rast(plow_file)
+
+origin(r_plow) # 11.621925  9.447615
+plot(r_plow)
+r_plow
+
+# class       : SpatRaster
+# size        : 67809, 119377, 1  (nrow, ncol, nlyr)
+# resolution  : 30, 30  (x, y)
+# extent      : -1995048, 1586262, 294579.4, 2328849  (xmin, xmax, ymin, ymax)
+# coord. ref. : Canada_Albers_Equal_Area_Conic (ESRI:102001)
+# source      : PPV2_ACI_CumulativeCrop_2024_Albers_Clip.tif
+# name        : Band_1
+# min value   :      0
+# max value   :      1
+
+# print frequency table
+freq_table <- freq(r_plow) 
+print(freq_table) 
+
+# reproject before resampling
+plow_reproj <- project(r_plow, sa, method = "near")
+
+freq_table2 <- freq(plow_reproj) 
+print(freq_table2) 
+
+origin(plow_reproj) 
+plow_reproj
+plot(plow_reproj)
+
+# align to reference raster 
+plow_reproj_algn <- resample(plow_reproj, sa, method = "near")
+plot(plow_reproj_algn)
+
+# Get values and counts
+freq_table3 <- freq(plow_reproj_algn)
+print(freq_table3)
+
+#   layer value     count
+# 1     1     0 971083707
+# 2     1     1 458452369
+
+origin(plow_reproj_algn)
+plow_reproj_algn
+
+# Save the raster as 8-bit unsigned integer
+plow_out_path <- file.path(plow_aligned_dir, "plow_2026report_circa2023_reproj_algn.tif")
+writeRaster(plow_reproj_algn, plow_out_path, datatype = "INT1U", 
+            gdal = c("COMPRESS=LZW", "TILED=YES", "BLOCKXSIZE=256", "BLOCKYSIZE=256"),
+            NAflag = 255,
+            overwrite = TRUE)
+
+# Trim NA-only rows/columns
+plow_reproj_algn_trim <- trim(plow_reproj_algn)
+
+# visualize the trimmed raster
+plot(plow_reproj_algn_trim)
+
+# print raster details 
+origin(plow_reproj_algn_trim) # 6.696121 -2.550334
+plow_reproj_algn_trim
+
+# Save the raster as 8-bit unsigned integer
+plow_trim_out_path <- file.path(plow_aligned_dir, "plow_reproj_algn_trim.tif")
+writeRaster(plow_reproj_algn_trim, plow_trim_out_path, datatype = "INT1U", 
+            gdal = c("COMPRESS=LZW", "TILED=YES", "BLOCKXSIZE=256", "BLOCKYSIZE=256"),
+            NAflag = 255,
+            overwrite = TRUE)
+
+# reclassify to binary (grass = 1)
+plow_algn_binary <- classify(plow_reproj_algn, 
+                             rcl = matrix(c(0, 1, # Intact
+                                            1, 1, # Intact
+                                            2, 0, # New plowprint
+                                            3, 0, # Plowprint
+                                            40, 0, # Developed
+                                            60, 0, # Developed
+                                            100, 0), # Roads/water
+                                          ncol = 2, byrow = TRUE))
+plot(plow_algn_binary)
+plow_algn_binary
+
+# Save the raster as 8-bit unsigned integer
+plow_binary_out_path <- file.path(plow_aligned_dir, "plow_reproj_algn_binary_intact.tif")
+writeRaster(plow_algn_binary, plow_binary_out_path, datatype = "INT1U", 
+            gdal = c("COMPRESS=LZW", "TILED=YES", "BLOCKXSIZE=256", "BLOCKYSIZE=256"),
+            NAflag = 255,
+            overwrite = TRUE)
+
+#------ crop and mask to Prairies Ecozone ------#
+# load pe file
+pe <- rast(pe_file)
+plot(pe)
+
+# crop and mask
+plow_crop <- crop(plow_reproj_algn, pe)
+plow_pe   <- mask(plow_crop, pe)
+
+plot(plow_pe)
+plow_pe
+
+# class       : SpatRaster
+# size        : 23883, 40034, 1  (nrow, ncol, nlyr)
+# resolution  : 30, 30  (x, y)
+# extent      : -1242563, -41543.3, 1062537, 1779027  (xmin, xmax, ymin, ymax)
+# coord. ref. : North_America_Albers_Equal_Area_Conic (ESRI:102008)
+# source      : spat_57ed41e7f50fc_360148_lwU2fR7NDl3n2BP.tif
+# varname     : class_study_area_aligned_cnvc_Dec2025
+# name        : Band_1
+# min value   :      0
+# max value   :      1
+
+# Get values and counts
+freq_table4 <- freq(plow_pe)
+print(freq_table4)
+
+#   layer value     count
+# 1     1     0 190,357,474 = 17,132,172.66 ha non-plowprint
+# 2     1     1 328,216,534 = 29,539,488.06 ha plowprint
+
+# Save the raster as 8-bit unsigned integer
+plow_pe_out_path <- file.path(plow_aligned_dir, "plow_2026report_circa2023_reproj_algn_pe.tif")
+writeRaster(plow_pe, plow_pe_out_path, datatype = "INT1U", 
+            gdal = c("COMPRESS=LZW", "TILED=YES", "BLOCKXSIZE=256", "BLOCKYSIZE=256"),
+            NAflag = 255,
+            overwrite = TRUE)

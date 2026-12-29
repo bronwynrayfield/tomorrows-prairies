@@ -25,8 +25,8 @@
 tmp_root <- file.path(Sys.getenv("HOME"), "r_tmp")
 #dir.create(tmp_root, recursive = TRUE, showWarnings = FALSE)
 
-remove.packages("terra")
-install.packages("terra")
+#remove.packages("terra")
+#install.packages("terra")
 
 # Load packages
 library(terra)
@@ -53,7 +53,7 @@ FORCE_REBUILD <- TRUE
 #future::plan(sequential)  # Avoids disk contention
 
 ## ---- Settings ---- ##
-meta_file    <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/?.csv"
+meta_file    <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/metadata/?.csv"
 #ecodist_file <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/ecodistricts_clean_rast.tif"
 ecodist_file <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/boundaries/national-ecological-framework-for-canada/Ecodistricts/ecodistricts_clean_rast_Oct2026.tif"
 ccs_file     <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed/boundaries/census-consolidated-subdivisions/ccs_aligned_class_sa_rast.tif"
@@ -350,6 +350,14 @@ log_msg("Rasters confirmed aligned — skipping resampling")
 
 #names(aligned_files) <- names(rfiles_local)
 
+#------ Confirm raster values (all should be 0 or 1) ------#
+bind_rows(
+  lapply(names(rfiles_local), function(nm) {
+    freq(rfiles_local[[nm]]) |>
+      as.data.frame() |>
+      mutate(raster = nm)
+  }))
+
 ## ---- Load ecodistrict raster ---- ##
 log_msg("Loading pilot-clipped ecodistrict raster")
 
@@ -434,7 +442,7 @@ plot_df <- tidyr::pivot_longer(plot_df, cols = all_of(ras_names),
                                names_to = "raster", values_to = "value")
 
 # convert binary values to factor for cleaner legend
-plot_df$value <- factor(plot_df$value, levels = c(0, 1), labels = c("Non-grass", "Grassland"))
+plot_df$value <- factor(plot_df$value, levels = c(0, 1), labels = c("Absent", "Present"))
 
 # create plot
 facet_png <- file.path(tmp_root, "input_rasters_faceted.png")
@@ -442,11 +450,11 @@ facet_png <- file.path(tmp_root, "input_rasters_faceted.png")
 p <- ggplot(plot_df) +
   geom_raster(aes(x = x, y = y, fill = value)) +
   facet_wrap(~ raster, ncol = 4) +
-  scale_fill_manual(values = c("Non-grass" = "grey90", "Grassland" = "darkgreen"), na.value = "white") +
+  scale_fill_manual(values = c("Absent" = "grey90", "Present" = "darkgreen"), na.value = "white") +
   coord_equal() +
   theme_void() +
   theme(strip.text = element_text(size = 8, face = "bold"), legend.position = "bottom") + 
-  labs(fill = NULL, title = "Input binary raster layers")
+  labs(fill = NULL, title = "Input raster layers")
 
 ggsave(facet_png, p, width = 16, height = ceiling(n_rasters / 4) * 3, dpi = 300, bg = "white")
 

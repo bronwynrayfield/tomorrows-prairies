@@ -22,9 +22,12 @@ library(pheatmap)
 library(igraph)
 library(ggraph)
 library(ape) # for PCoA
+library(vegan)
+library(plotly) # for 3D interactive ordination
 library(ggrepel)
+library(readxl)
 
-## ---- Load results ---- ##
+## ---- Load data ---- ##
 
 # Set directories
 results_dir <- file.path("R:/CanadianGrasslands/WG_Classification/results/spatial_agreement_analysis/outputs_binary_pairwise")
@@ -32,14 +35,23 @@ results_dir <- file.path("R:/CanadianGrasslands/WG_Classification/results/spatia
 # Results file
 results_file <- file.path(results_dir, "results_1Jun2026/pairwise_binary_spatial_agreement_01Jun2026.csv")
 
+# Metadata file
+meta_file <- file.path("R:/CanadianGrasslands/WG_Classification/metadata/metadata_for_pcoa_7Dec2026.xlsx")
+  
 # Load results file
 pairwise_long <- read_csv(results_file, show_col_types = FALSE)
+
+#-------------- prep data ---------------#
 
 # Range of values for MCC
 range(pairwise_long$mcc, na.rm = TRUE)
 
 # Inspect pairs with no overlapping valid data (provincial datasets)
 pairwise_long %>% filter(!is.finite(d_jaccard) | !is.finite(kappa))
+
+# safe if zero rows
+pairwise_long %>%
+  filter(d_jaccard == 1, N > 0)
 
 # Filter out pairs with no overlapping valid data
 pairwise_clean <- pairwise_long %>%
@@ -110,34 +122,41 @@ to_matrix <- function(df, value_col) {
     }
   }
   
-  diag(mat_mat) <- 0
+  diag(mat_mat) <- 0 # 1 for similarity, 0 for dissimilarity/distance
   
   return(mat_mat)
 }
 
 ## ---- Build matrices ---- ##
-mat_jaccard  <- to_matrix(pairwise_long, "d_jaccard")
-mat_sorensen <- to_matrix(pairwise_long, "d_sorensen")
-mat_kappa    <- to_matrix(pairwise_long, "kappa")
-mat_f1       <- to_matrix(pairwise_long, "f1")
-mat_mcc      <- to_matrix(pairwise_long, "mcc")
+mat_jaccard  <- to_matrix(pairwise_long, "d_jaccard")    # distance
+mat_sorensen <- to_matrix(pairwise_long, "d_sorensen")   # distance
+mat_kappa    <- to_matrix(pairwise_long, "kappa")        # agreement
+mat_f1       <- to_matrix(pairwise_long, "f1")           # agreement
+mat_mcc      <- to_matrix(pairwise_long, "mcc")          # agreement
 
 # Make cells with value = 1 NA (no valid overlap)
-mat_jaccard[mat_jaccard == 1]   <- NA
-mat_sorensen[mat_sorensen == 1] <- NA
-mat_kappa[mat_kappa == 1]       <- NA
-mat_f1[mat_f1 == 1]             <- NA
-mat_mcc[mat_mcc == 1]           <- NA
+# mat_jaccard[mat_jaccard == 1]   <- NA
+# mat_sorensen[mat_sorensen == 1] <- NA
+# mat_kappa[mat_kappa == 1]       <- NA
+# mat_f1[mat_f1 == 1]             <- NA
+# mat_mcc[mat_mcc == 1]           <- NA
+
+###################################################################
+###################################################################
 
 ## ---- PCoA ---- ##
+mat_jaccard  <- to_matrix(pairwise_clean, "d_jaccard")    # distance
+
 # Remove datasets with incomplete comparisons
 keep <- complete.cases(mat_jaccard)
 mat_jaccard_clean <- mat_jaccard[keep, keep]
 
 pcoa_res <- pcoa(as.dist(mat_jaccard_clean))
 
+#pcoa_res <- pcoa(as.dist(mat_jaccard))
+
 # Extract coordinates
-scores <- as.data.frame(pcoa_res$vectors[,1:2])
+scores <- as.data.frame(pcoa_res$vectors[,1:3])
 scores$dataset <- rownames(scores)
 
 # Plot
@@ -147,83 +166,276 @@ ggplot(scores,
   geom_text(vjust = -0.5) +
   theme_minimal() +
   labs(
-    x = paste0(
-      "PCoA1 (",
-      round(pcoa_res$values$Relative_eig[1] * 100, 1),
-      "%)"),
-    y = paste0(
-      "PCoA2 (",
-      round(pcoa_res$values$Relative_eig[2] * 100, 1),
-      "%)"))
+    x = paste0("PCoA1 (",
+      round(pcoa_res$values$Relative_eig[1] * 100, 1), "%)"),
+    y = paste0("PCoA2 (",
+      round(pcoa_res$values$Relative_eig[2] * 100, 1), "%)"))
 
-# Or replace missing comparisons with the maximum observed distance
-mat_jaccard[is.na(mat_jaccard)] <- max(mat_jaccard, na.rm = TRUE)
+# check to see if distance matrix is Euclidean
+# large negative eigenvalues indicate distortion
+# may need correction = "cailliez" or "lingoes" if so
+sum(pcoa_res$values$Eigenvalues < 0) # number of negative eigenvalues
+min(pcoa_res$values$Eigenvalues)     # smallest
 
-pcoa_res2 <- pcoa(as.dist(mat_jaccard))
+# ordination quality diagnostics
+ord_dist <- dist(scores[,1:3])
 
-# Extract coordinates
-scores2 <- as.data.frame(pcoa_res2$vectors[,1:3])
-scores2$dataset <- rownames(scores2)
+# points closer to line = 2D ordination better reproducing original distances
+# points below line = ordination places datsets closer together than they really are
+# plot(as.vector(as.dist(mat_jaccard_clean)), as.vector(ord_dist))
+# abline(0,1,col="red")
 
-# Plot
-ggplot(scores2,
-       aes(Axis.1, Axis.2, label = dataset)) +
-  geom_point(size = 3) +
-  #geom_text(vjust = -0.5) +
-  geom_text_repel(
-    size = 4,
-    max.overlaps = Inf,
-    box.padding = 0.4,
-    point.padding = 0,
-    segment.alpha = 0.5) +
-  theme_minimal() +
-  labs(
-    x = paste0(
-      "PCoA1 (",
-      round(pcoa_res2$values$Relative_eig[1] * 100, 1),
-      "%)"),
-    y = paste0(
-      "PCoA2 (",
-      round(pcoa_res2$values$Relative_eig[2] * 100, 1),
-      "%)"))
+plot(
+  as.vector(as.dist(mat_jaccard_clean)),
+  as.vector(ord_dist),
+  xlab = "Original Jaccard distance",
+  ylab = "Distance in 2D PCoA space",
+  pch = 16)
+
+abline(0, 1, col = "red", lwd = 2)
+
+legend(
+  "topleft",
+  legend = paste0(
+    "r = ", round(cor(as.vector(as.dist(mat_jaccard_clean)),
+                      as.vector(ord_dist)), 3)), bty = "n")
+
+# scree plot
+eig <- 100 * pcoa_res$values$Relative_eig
+
+qplot(seq_along(eig), eig, geom = c("line","point")) +
+  labs(x = "PCoA Axis", y = "% Variation Explained")
+
+cor(as.vector(as.dist(mat_jaccard_clean)), as.vector(ord_dist))
+
+summary(lm(as.vector(ord_dist) ~ as.vector(as.dist(mat_jaccard_clean))))
 
 # amount of variance explained
-pcoa_res2$values$Relative_eig[1:10]
+pcoa_res$values$Relative_eig[1:10]
+
+# first two axes
+sum(100 * pcoa_res$values$Relative_eig[1:2])
 
 # look at 3rd axis
-ggplot(scores2,
+ggplot(scores,
        aes(Axis.1, Axis.3, label = dataset)) +
   geom_point() +
   geom_text_repel()
 
-ggplot(scores2,
+ggplot(scores,
        aes(Axis.2, Axis.3, label = dataset)) +
   geom_point() +
   geom_text_repel()
 
-# evaluate ordination quality
-# If the relationship is reasonably strong, the 2D plot is still useful
-ord_dist <- dist(scores2[,1:2])
+# interactive 3D  plot
+plot_ly(scores,
+  x = ~Axis.1, y = ~Axis.2, z = ~Axis.3, 
+  type = "scatter3d", mode = "markers+text", text = ~dataset, 
+  hoverinfo = "text", marker = list(size = 6)) %>%
+  layout(
+    scene = list(
+      xaxis = list(title = paste0("PCoA1 (",
+        round(pcoa_res$values$Relative_eig[1] * 100, 1), "%)")),
+      yaxis = list(title = paste0("PCoA2 (",
+        round(pcoa_res$values$Relative_eig[2] * 100, 1), "%)")),
+      zaxis = list(title = paste0("PCoA3 (",
+        round(pcoa_res$values$Relative_eig[3] * 100, 1), "%)"))))
 
-plot(
-  as.vector(as.dist(mat_jaccard)),
-  as.vector(ord_dist)
-)
-abline(0,1,col="red")
+#--------------- fit explanatory metadata variables -------------#
 
-# scree plot
-eig <- 100 * pcoa_res2$values$Relative_eig
+# load metadata table
+metadata <- read_xlsx(meta_file, sheet = "clean")
+str(metadata)
 
-qplot(
-  seq_along(eig),
-  eig,
-  geom = c("line","point")
-) +
+# rename aci data to aci2024
+scores <- scores %>%
+  mutate(dataset = if_else(dataset == "aci", "aci2024", dataset))
+
+# rename raster column to "dataset" to match scores
+metadata <- metadata %>%
+  rename(dataset = raster) %>%
+  select(-full_name)
+
+# filter metadata
+metadata <- metadata %>%
+  filter(dataset %in% scores$dataset)
+str(metadata)
+
+# join
+scores <- left_join(scores, metadata, by = "dataset")
+
+# also rename aci in distance matrix
+colnames(mat_jaccard_clean)[colnames(mat_jaccard_clean) == "aci"] <- "aci2024"  
+rownames(mat_jaccard_clean)[rownames(mat_jaccard_clean) == "aci"] <- "aci2024"
+
+# reorder metadata to match distance matrix
+meta_ord <- metadata %>%
+  slice(match(rownames(mat_jaccard_clean), dataset))
+
+identical(meta_ord$dataset, rownames(mat_jaccard_clean))
+
+# basic pcoa plot
+ggplot(scores, aes(Axis.1, Axis.2)) +
+  geom_point(aes(color = raster_type), size = 4) +
+  geom_text(aes(label = dataset), nudge_y = 0.01) +
+  theme_bw() +
   labs(
-    x = "PCoA Axis",
-    y = "% Variation Explained"
-  )
+    x = paste0("PCoA1 (",
+               round(pcoa_res$values$Relative_eig[1] * 100, 1), "%)"),
+    y = paste0("PCoA2 (",
+               round(pcoa_res$values$Relative_eig[2] * 100, 1), "%)"))
 
+# continuous variables
+fit_cont <- envfit(
+  pcoa_res$vectors[, 1:2],
+  meta_ord %>%
+    select(year_circa),
+  permutations = 999
+)
+
+fit_cont
+
+# categorical variables
+fit_cat <- envfit(
+  pcoa_res$vectors[, 1:2],
+  meta_ord %>%
+    select(raster_type, source_simp, producing_org, training,
+           class_approach_simp, mapping_extent, spat_res, temp_res),
+  permutations = 999
+)
+
+fit_cat
+
+# plot envfit vectors
+plot(
+  pcoa_res$vectors[,1:2],
+  pch = 19,
+  xlab = paste0("PCoA1 (",
+                round(pcoa_res$values$Relative_eig[1] * 100, 1), "%)"),
+  ylab = paste0("PCoA2 (",
+                round(pcoa_res$values$Relative_eig[2] * 100, 1), "%)")
+)
+
+text(
+  pcoa_res$vectors[,1:2],
+  labels = rownames(pcoa_res$vectors),
+  pos = 3
+)
+
+plot(fit_cont, add = TRUE, col = "red")
+
+plot(fit_cat, add = TRUE, col = "blue")
+
+#-------------- PERMANOVA using adonis2 -------------#
+
+# categorical variables
+adonis2(
+  D_dist ~ source_type + extent + nattam,
+  data = meta_ord,
+  permutations = 999
+)
+
+# mixed variables
+adonis2(
+  D_dist ~ source_type +
+    extent +
+    nattam +
+    resolution +
+    year,
+  data = meta_ord,
+  permutations = 999
+)
+
+# sequential tests by term
+adonis2(
+  D_dist ~ source_type +
+    extent +
+    nattam +
+    resolution +
+    year,
+  data = meta_ord,
+  permutations = 999,
+  by = "margin" # since attributes are likely correlated
+)
+
+# before interpreting significant factor effects,
+# run for any categorical variables that come out
+# as sig in PERMANOVA to determine whether sig 
+# reflects centroid separation vs differences in 
+# dispersion among groups:
+betadisper(D_dist, meta_ord$source_type) |> anova()
+
+# Or replace missing comparisons with the maximum observed distance
+# interpretation: no geographic overlap = most dissimilar pair possible
+# mat_jaccard[is.na(mat_jaccard)] <- max(mat_jaccard, na.rm = TRUE)
+# 
+# pcoa_res2 <- pcoa(as.dist(mat_jaccard))
+# 
+# # Extract coordinates
+# scores2 <- as.data.frame(pcoa_res2$vectors[,1:3])
+# scores2$dataset <- rownames(scores2)
+# 
+# # Plot
+# ggplot(scores2,
+#        aes(Axis.1, Axis.2, label = dataset)) +
+#   geom_point(size = 3) +
+#   #geom_text(vjust = -0.5) +
+#   geom_text_repel(
+#     size = 4,
+#     max.overlaps = Inf,
+#     box.padding = 0.4,
+#     point.padding = 0,
+#     segment.alpha = 0.5) +
+#   theme_minimal() +
+#   labs(
+#     x = paste0(
+#       "PCoA1 (",
+#       round(pcoa_res2$values$Relative_eig[1] * 100, 1),
+#       "%)"),
+#     y = paste0(
+#       "PCoA2 (",
+#       round(pcoa_res2$values$Relative_eig[2] * 100, 1),
+#       "%)"))
+# 
+# # amount of variance explained
+# pcoa_res2$values$Relative_eig[1:10]
+# 
+# # look at 3rd axis
+# ggplot(scores2,
+#        aes(Axis.1, Axis.3, label = dataset)) +
+#   geom_point() +
+#   geom_text_repel()
+# 
+# ggplot(scores2,
+#        aes(Axis.2, Axis.3, label = dataset)) +
+#   geom_point() +
+#   geom_text_repel()
+# 
+# # evaluate ordination quality
+# # If the relationship is reasonably strong, the 2D plot is still useful
+# ord_dist <- dist(scores2[,1:2])
+# 
+# plot(
+#   as.vector(as.dist(mat_jaccard)),
+#   as.vector(ord_dist)
+# )
+# abline(0,1,col="red")
+# 
+# # scree plot
+# eig <- 100 * pcoa_res2$values$Relative_eig
+# 
+# qplot(
+#   seq_along(eig),
+#   eig,
+#   geom = c("line","point")
+# ) +
+#   labs(
+#     x = "PCoA Axis",
+#     y = "% Variation Explained"
+#   )
+
+##################################################################
+##################################################################
 
 ## ---- Heatmaps ---- ##
 pheatmap(mat_jaccard,

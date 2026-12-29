@@ -44,7 +44,7 @@ aci_aligned_dir   <- file.path(proc_grass_data_dir, "aafc_aci/aligned")
 #pa_file <- file.path(pa_dir, "pilot_area_aligned_cnvc_Jan2026.tif")
 
 # Study area
-sa_file <- file.path(sa_dir, "modelling_extent_aligned_cnvc_Jan2026.tif")
+sa_file <- file.path(sa_dir, "modelling_extent_aligned_cnvc_Oct2026.tif")
 
 # ecodistricts
 eco_file <- file.path(eco_dir, "ecodistricts_clean_class_sa.shp")
@@ -335,6 +335,45 @@ print(freq_table)
 # 5     1     5 159,984,616
 # 6     1     8   9,222,987
 # 7     1     9   8,258,481
+
+# ACI version (consensus map 2.0 - new data fusion global norm with class difficulty norm - mod5)
+# with Oct2026 version of modelling extent study area (prev was Jan2026 version)
+#   layer value       count
+# 1     1     1  9,3487,511 - native grass (from consensus map)
+# 2     1     2  75,760,438 - tame grass (from consensus map)
+# 3     1     3 321,673,817 - annual crop (from ACI)
+# 4     1     4  17,128,346 - settlement (from ACI)
+# 5     1     5 160,068,915 - other (rest of ACI classes that were non-grass in consensus map)
+# 6     1     8   9,223,239 - ACI pasture/forages (tame) but non-grass in consensus map
+# 7     1     9   8,260,997 - ACI grassland (native) but non-grass in consensus map
+
+# export for further review
+writeRaster(cm_filled,
+            filename = file.path(out_dir, "TP_consensus_map_filled_ACI_11Dec2026.tif"),
+            overwrite = TRUE,
+            wopt = list(datatype = "INT1U", gdal = c("COMPRESS=LZW", "TILED=YES")))
+
+# crop/mask to SK
+prov_file <- "R:/CanadianGrasslands/existingdatasets/Boundaries/provinces-territories/lpr_000b21a_e/lpr_000b21a_e.shp"
+prov <- vect(prov_file)
+prov
+
+sk <- prov[prov$PRNAME == "Saskatchewan", ]
+plot(sk)
+
+# Reproject Saskatchewan boundary to match raster CRS
+sk <- project(sk, crs(cm_filled))
+
+#cm_filled_sk <- mask(crop(cm_filled, sk), sk)
+cm_filled_sk <- crop(cm_filled, sk) |> mask(sk)
+plot(cm_filled_sk)
+
+# export for further review
+writeRaster(cm_filled_sk,
+            filename = file.path(out_dir, "TP_consensus_map_filled_ACI_11Dec2026_SK.tif"),
+            overwrite = TRUE,
+            wopt = list(datatype = "INT1U", gdal = c("COMPRESS=LZW", "TILED=YES")))
+
 
 # what to do with pixels that WERE NOT classified as grass
 # in consensus map but WERE in lulc dataset (classes 8 and 9)?

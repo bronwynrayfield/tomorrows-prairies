@@ -46,42 +46,19 @@ sa_file <- file.path(sa_dir, "class_study_area_aligned_cnvc_Dec2025.tif")
 # file paths and metadata
 metadata_file <- file.path(proc_data_dir, "metadata_shrub_classes.xlsx")
 
-################## SETUP FOR RUNNING ON SAGEMAKER #################
-
-# temporary directory
-terraOptions(tempdir = tempdir())
-
-####--- DIRECTORIES ---####
-
-# processed data
-proc_data_dir <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed"
-
-####--- Files ---####
-
-# file paths and metadata
-metadata_file <- file.path(proc_data_dir, "metadata/metadata_shrub_classes.xlsx")
-
-save_object(
-  object = "alison-long/tomorrows-prairies/processed/metadata/metadata_shrub_classes.xlsx",
-  bucket = "sagemaker-gst-stage.sharing",
-  file = "/tmp/metadata_shrub_classes.xlsx"
-)
-
-metadata <- read_excel("/tmp/metadata_shrub_classes.xlsx")
-
-############# PRESENCE AND ABSENCE COUNTS ############
+# load 
+metadata <- read_excel(metadata_file)
 
 #----------- Load data
-metadata <- read_excel(metadata_file)
+head(metadata)
 
 # Check required columns exist
 stopifnot(all(c("raster_name", "nimbus_file_path") %in% names(metadata)))
 
-# Create named vector of raster paths
+# Create named vector of raster paths (Nimbus)
 raster_paths <- setNames(
   metadata$nimbus_file_path,
-  metadata$raster_name
-)
+  metadata$raster_name)
 
 # Load all rasters into a named list
 rasters <- lapply(raster_paths, rast)
@@ -117,6 +94,241 @@ alignment_check <- tibble(
 
 alignment_check
 
+########################### SETUP FOR RUNNING ON SAGEMAKER #############################
+
+# temporary directory
+tmp_root <- file.path(Sys.getenv("HOME"), "r_tmp3")
+local_dir    <- file.path(tmp_root, "data")
+dir.create(local_dir, recursive = TRUE)
+
+# Set terra options
+terraOptions(
+  tempdir = file.path(tmp_root, "terra"),
+  memfrac = 0.8, 
+  progress = 1)
+
+# Force a fresh run instead of silently re-using old scratch outputs
+FORCE_REBUILD <- TRUE
+
+####--- DIRECTORIES ---####
+
+# processed data
+proc_data_dir <- "s3://sagemaker-gst-stage.sharing/alison-long/tomorrows-prairies/processed"
+
+####--- Files ---####
+
+# file paths and metadata
+metadata_file <- file.path(proc_data_dir, "metadata/metadata_shrub_classes.xlsx")
+
+# s3 <- paws.storage::s3()
+# 
+# obj <- s3$get_object(
+#   Bucket = "sagemaker-gst-stage.sharing",
+#   Key = "alison-long/tomorrows-prairies/processed/metadata/metadata_shrub_classes.xlsx"
+# )
+# 
+# writeBin(
+#   obj$Body,
+#   "/tmp/metadata_shrub_classes.xlsx"
+# )
+# 
+# metadata <- read_excel("/tmp/metadata_shrub_classes.xlsx")
+
+## ---- Reusable helper function for reading rasters ---- ##
+s3 <- paws.storage::s3()
+
+read_s3_raster <- function(s3_file_path) {
+  
+  s3_uri <- sub("^s3://", "", s3_file_path)
+  
+  bucket <- sub("/.*", "", s3_uri)
+  key <- sub("^[^/]*/", "", s3_uri)
+  
+  tmp_file <- tempfile(fileext = ".tif")
+  
+  obj <- s3$get_object(
+    Bucket = bucket,
+    Key = key
+  )
+  
+  writeBin(obj$Body, tmp_file)
+  
+  terra::rast(tmp_file)
+}
+
+
+# reusable function to upload files
+upload_file_s3 <- function(local_file, s3_path) {
+  
+  s3_uri <- sub("^s3://", "", s3_path)
+  
+  bucket <- sub("/.*", "", s3_uri)
+  key    <- sub("^[^/]*/", "", s3_uri)
+  
+  raw_data <- readBin(
+    local_file,
+    what = "raw",
+    n = file.info(local_file)$size
+  )
+  
+  s3$put_object(
+    Bucket = bucket,
+    Key = key,
+    Body = raw_data
+  )
+}
+
+# reusable function to upload rasters
+upload_raster_to_s3 <- function(
+    r,
+    bucket,
+    key,
+    datatype = "INT1U"
+) {
+  
+  tmp_file <- tempfile(fileext = ".tif")
+  
+  writeRaster(
+    r,
+    tmp_file,
+    overwrite = TRUE,
+    wopt = list(
+      datatype = datatype,
+      gdal = c(
+        "COMPRESS=ZSTD",
+        "TILED=YES",
+        "BIGTIFF=YES"
+      )
+    )
+  )
+  
+  file_size <- file.info(tmp_file)$size
+  
+  raw_file <- readBin(
+    tmp_file,
+    what = "raw",
+    n = file_size
+  )
+  
+  s3 <- paws.storage::s3()
+  
+  s3$put_object(
+    Bucket = bucket,
+    Key = key,
+    Body = raw_file
+  )
+  
+  invisible(
+    paste0("s3://", bucket, "/", key)
+  )
+}
+
+## ---- Load metadata ---- ##
+#log_msg("Reading metadata from: ", metadata_file)
+
+s3_uri <- sub("^s3://", "", metadata_file)
+
+bucket <- sub("/.*", "", s3_uri)
+key <- sub("^[^/]*/", "", s3_uri)
+
+s3 <- paws.storage::s3()
+
+obj <- s3$get_object(Bucket = bucket, Key = key)
+
+writeBin(obj$Body, "/tmp/metadata_shrub_classes.xlsx")
+
+metadata <- read_excel("/tmp/metadata_shrub_classes.xlsx")
+
+rfiles_s3 <- setNames(metadata$s3_file_path, metadata$raster_name)
+
+stopifnot(!anyDuplicated(metadata$raster_name))
+
+#log_msg("Metadata rows loaded: ", nrow(metadata))
+
+## ---- Download rasters locally ---- ##
+message("Downloading rasters locally...")
+#log_msg("Downloading rasters locally")
+
+download_files <- function(files_named) {
+  
+  if (length(files_named) == 0)
+    return(setNames(character(0), character(0)))
+  
+  sapply(names(files_named), function(nm) {
+    
+    #log_msg("Processing raster: ", nm)
+    #log_msg("S3 path: ", files_named[[nm]])
+    
+    crop_file <- file.path(local_dir, paste0(nm, ".tif"))
+    
+    if (!file.exists(crop_file) || FORCE_REBUILD) {
+      
+      # download and read raster from S3
+      r <- read_s3_raster(files_named[[nm]])
+      
+      # crop + mask to pilot
+      #r <- crop(r, pilot)
+      #r <- mask(r, pilot)
+      
+      writeRaster(
+        r,
+        crop_file,
+        overwrite = TRUE,
+        wopt = list(
+          gdal = c(
+            "COMPRESS=ZSTD",
+            "TILED=YES",
+            "BIGTIFF=YES"
+          )
+        )
+      )
+      
+      rm(r)
+      gc()
+    }
+    
+    crop_file
+    
+  }, USE.NAMES = TRUE)
+  
+}
+
+rfiles_local <- download_files(rfiles_s3)
+
+#log_msg("All rasters downloaded locally")
+
+## ---- Confirm raster alignment ---- ##
+message("Checking alignment...")
+#log_msg("Checking raster alignment")
+
+template <- rast(rfiles_local[[1]])
+
+aligned_ok <- all(sapply(rfiles_local, function(f) {
+  r <- rast(f)
+  compareGeom(r, template, stopOnError = FALSE)
+}))
+
+if (!aligned_ok) {
+  stop("Rasters are NOT perfectly aligned. You must align them.")
+}
+
+message("Rasters confirmed aligned — skipping resampling")
+#log_msg("Rasters confirmed aligned — skipping resampling")
+
+## ---- Build raster stack ---- ##
+#log_msg("Building raster stack")
+
+raster_stack <- rast(rfiles_local)
+n_rasters <- nlyr(raster_stack)
+
+names(raster_stack) <- names(rfiles_local)
+ras_names <- names(raster_stack)
+
+str(rfiles_local)
+rasters <- lapply(rfiles_local, rast)
+
+##################### PRESENCE AND ABSENCE COUNTS ####################
+
 #------------- plot rasters
 # reduce resolution for plotting
 plot(raster_stack)
@@ -142,53 +354,45 @@ bind_rows(
 # 8      1     1  264149618     esa_shrub
 # 9      1     0  260734390     pli_shrub
 # 10     1     1    6369889     pli_shrub
-# 11     1     0   78551449    plvi_shrub # changed due to gte2015?
-# 12     1     1    2593708    plvi_shrub
+# 11     1     0   22102272    plvi_shrub
+# 12     1     1    1134714    plvi_shrub
 # 13     1     0  120628498     mgi_shrub
 # 14     1     1   14920433     mgi_shrub
 
 #-------- pixelwise presence counts
 
 # Count number of rasters with value == 1 at each pixel
-presence_count <- app(
-  raster_stack,
-  fun = function(x) sum(x == 1, na.rm = TRUE))
+# presence_count <- app(
+#   raster_stack,
+#   fun = function(x) sum(x == 1, na.rm = TRUE))
 
-presence_count2 <- app(
-  raster_stack,
-  fun = function(x) {
-    if (all(is.na(x))) NA else sum(x == 1, na.rm = TRUE)})
+presence_count <- sum(raster_stack, na.rm = TRUE)
 
 # Plot
 plot(presence_count,
      main = "Number of datasets indicating shrub presence")
 
-
-# Count shrub absences (value = 0)
-absence_count <- app(
+# Number of datasets indicating shrub presence (with NA handling)
+presence_count <- app(
   raster_stack,
-  fun = function(x) sum(x == 0, na.rm = TRUE)
-)
+  fun = function(x) {
+    if (all(is.na(x))) NA else sum(x, na.rm = TRUE)})
 
-# Count datasets contributing information (0 or 1)
-coverage_count <- app(
-  raster_stack,
-  fun = function(x) sum(!is.na(x))
-)
-
+# Number of datasets indicating shrub absence
 absence_count <- app(
   raster_stack,
   fun = function(x) {
-    if (all(is.na(x))) NA else sum(x == 0, na.rm = TRUE)
-  }
-)
+    if (all(is.na(x))) NA else sum(x == 0, na.rm = TRUE)})
 
+# Number of datasets with coverage
 coverage_count <- app(
   raster_stack,
   fun = function(x) {
-    if (all(is.na(x))) NA else sum(!is.na(x))
-  }
-)
+    if (all(is.na(x))) NA else sum(!is.na(x))})
+
+# Plot
+plot(coverage_count,
+     main = "Number of datasets with coverage")
 
 # check that all are equal
 all.equal(
@@ -200,4 +404,29 @@ all.equal(
 presence_prop <- presence_count / coverage_count
 absence_prop  <- absence_count / coverage_count
 
+# Plot
+plot(presence_prop,
+     main = "Proportion of datasets indicating shrub presence")
+
+## ---- Save outputs to s3 ---- ##
+
+upload_raster_to_s3(
+  presence_count,
+  bucket = "sagemaker-gst-stage.sharing",
+  key = "alison-long/tomorrows-prairies/results/shrub_analysis/presence_count.tif")
+
+upload_raster_to_s3(
+  absence_count,
+  bucket = "sagemaker-gst-stage.sharing",
+  key = "alison-long/tomorrows-prairies/results/shrub_analysis/absence_count.tif")
+
+upload_raster_to_s3(
+  coverage_count,
+  bucket = "sagemaker-gst-stage.sharing",
+  key = "alison-long/tomorrows-prairies/results/shrub_analysis/coverage_count.tif")
+
+upload_raster_to_s3(
+  presence_prop,
+  bucket = "sagemaker-gst-stage.sharing",
+  key = "alison-long/tomorrows-prairies/results/shrub_analysis/presence_prop_simple.tif")
 

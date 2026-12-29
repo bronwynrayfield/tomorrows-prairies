@@ -35,7 +35,7 @@ results_dir <- file.path("R:/CanadianGrasslands/WG_Classification/results/spatia
 results_file <- file.path(results_dir, "pairwise_nattam_spatial_agreement_02Jun2026_plicombined.csv")
 
 # Metadata file
-meta_file <- 
+meta_file <- file.path("R:/CanadianGrasslands/WG_Classification/metadata/metadata_for_pcoa_7Dec2026.xlsx") 
   
   ## ---- Load results ---- ##
 
@@ -263,6 +263,8 @@ adonis2(
 # dispersion among groups:
 betadisper(D_dist, meta_ord$source_type) |> anova()
 
+#################################################################
+#################################################################
 
 ## ---- PCoA ---- ##
 dist_mat <- as.matrix(1 - mat_mcc)

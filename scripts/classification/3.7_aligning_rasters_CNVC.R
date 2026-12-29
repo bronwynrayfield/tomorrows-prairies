@@ -34,7 +34,8 @@ proc_grass_data_dir <- "R:/CanadianGrasslands/WG_Classification/processed"
 out_grass_dir <- "./outputs/grass"
 
 # CNVC directory
-cnvc_root <- file.path(raw_grass_data_dir, "Grassland/NatureServe_CNVC/updated_version_23Oct2025/NS_CNVC_TIFF_COMPRESSED")
+#cnvc_root <- file.path(raw_grass_data_dir, "Grassland/NatureServe_CNVC/updated_version_23Oct2025/NS_CNVC_TIFF_COMPRESSED")
+cnvc_root <- file.path(raw_grass_data_dir, "Grassland/NatureServe_CNVC/pasture_fixed_Dec2026/full_extent/CanadaGrassland90kmFix20261214")
 cnvc_aligned_dir <- file.path(proc_grass_data_dir, "natureserve_cnvc/aligned")
 cnvc_cropped_dir <- file.path(proc_grass_data_dir, "natureserve_cnvc/cropped")
 cnvc_masked_dir <- file.path(proc_grass_data_dir, "natureserve_cnvc/masked")
@@ -52,7 +53,8 @@ sa_file <- file.path(sa_dir, "class_study_area_aligned_cnvc_Dec2025.tif")
 pe_file <- file.path(pe_dir, "ecozone_clean_prairies.shp")
 
 # CNVC raster
-cnvc_file <- file.path(cnvc_root, "NatureServe_CNVC_COMPRESSED_20251023.tif")
+#cnvc_file <- file.path(cnvc_root, "NatureServe_CNVC_COMPRESSED_20251023.tif")
+cnvc_file <- file.path(cnvc_root, "PrairieProvince_VegMap_FixFullExtent.tif")
 
 # CNVC broad categories
 cnvc_cat_file <- file.path(cnvc_cat_dir, "CNVC_CAgrasslands_BroadCat_CANonly_DFL.xlsx")
@@ -76,6 +78,7 @@ r_cnvc <- rast(cnvc_file)
 origin(r_cnvc) # 6.696121 -2.550334
 r_cnvc
 
+# October 2025 version:
 #class       : SpatRaster 
 #dimensions  : 273158, 243836, 1  (nrow, ncol, nlyr)
 #resolution  : 30, 30  (x, y)
@@ -87,6 +90,19 @@ r_cnvc
 #name        : ELCODE 
 #min value   :   G002 
 #max value   :  G9901
+
+# December 2026 version:
+# class       : SpatRaster
+# size        : 273158, 243836, 1  (nrow, ncol, nlyr)
+# resolution  : 30, 30  (x, y)
+# extent      : -2676983, 4638097, -3677433, 4517307  (xmin, xmax, ymin, ymax)
+# coord. ref. : North_America_Albers_Equal_Area_Conic (ESRI:102008)
+# source      : PrairieProvince_VegMap_FixFullExtent.tif
+# color table : 1
+# categories  : ELCODE, GNAME, GNAME2, Grank, RndGrank, ClassifCD, NATURAL_, WETLAND, NSX_LINK, NATIONS, SUBNATIONS, BiomeKey, BiomeName, SubBiKey, SubBiNam, EcoBiKey, EcoBiName, DivKey, DivName, MGKey, MGName, GroupKey, Group_, ClassName, HexCode, Count, Red, Green, Blue
+# name        : ELCODE
+# min value   :   G002
+# max value   :  G9901
 
 # print frequency table
 #freq_table <- freq(r_cnvc) 
@@ -125,6 +141,7 @@ r_cnvc_mask <- mask(r_cnvc_crop, canada_bbox_rcrs)
 r_cnvc_mask
 plot(r_cnvc_mask)
 cats(r_cnvc_mask)
+origin(r_cnvc_mask) # 6.696121 -2.550334
 
 #class       : SpatRaster 
 #dimensions  : 124332, 168576, 1  (nrow, ncol, nlyr)
@@ -144,6 +161,7 @@ cnvc_levels <- levels(r_cnvc_mask)[[1]]
 cnvc_levels %>%
   filter(is.na(ELCODE) | ELCODE == "")
 
+# for Oct2025 version - none missing in newest
 #   Value ELCODE
 # 1   359       
 # 2   639       
@@ -152,20 +170,20 @@ cnvc_levels %>%
 # 5  1216 
 
 # Fix missing ELCODE
-stopifnot(length(levels(r_cnvc_mask)) > 0)
-#names(cats)
-cnvc_levels$ELCODE[cnvc_levels$Value == 359 & (is.na(cnvc_levels$ELCODE) | cnvc_levels$ELCODE == "")]  <- "G359"
-cnvc_levels$ELCODE[cnvc_levels$Value == 639 & (is.na(cnvc_levels$ELCODE) | cnvc_levels$ELCODE == "")]  <- "G639"
-cnvc_levels$ELCODE[cnvc_levels$Value == 843 & (is.na(cnvc_levels$ELCODE) | cnvc_levels$ELCODE == "")]  <- "G843"
-cnvc_levels$ELCODE[cnvc_levels$Value == 1215 & (is.na(cnvc_levels$ELCODE) | cnvc_levels$ELCODE == "")] <- "G1215"
-cnvc_levels$ELCODE[cnvc_levels$Value == 1216 & (is.na(cnvc_levels$ELCODE) | cnvc_levels$ELCODE == "")] <- "G1216"
-levels(r_cnvc_mask) <- cnvc_levels
+# stopifnot(length(levels(r_cnvc_mask)) > 0)
+# #names(cats)
+# cnvc_levels$ELCODE[cnvc_levels$Value == 359 & (is.na(cnvc_levels$ELCODE) | cnvc_levels$ELCODE == "")]  <- "G359"
+# cnvc_levels$ELCODE[cnvc_levels$Value == 639 & (is.na(cnvc_levels$ELCODE) | cnvc_levels$ELCODE == "")]  <- "G639"
+# cnvc_levels$ELCODE[cnvc_levels$Value == 843 & (is.na(cnvc_levels$ELCODE) | cnvc_levels$ELCODE == "")]  <- "G843"
+# cnvc_levels$ELCODE[cnvc_levels$Value == 1215 & (is.na(cnvc_levels$ELCODE) | cnvc_levels$ELCODE == "")] <- "G1215"
+# cnvc_levels$ELCODE[cnvc_levels$Value == 1216 & (is.na(cnvc_levels$ELCODE) | cnvc_levels$ELCODE == "")] <- "G1216"
+# levels(r_cnvc_mask) <- cnvc_levels
+# 
+# sum(is.na(cnvc_levels$ELCODE) | trimws(cnvc_levels$ELCODE) == "")
+# cats(r_cnvc_mask)
 
-sum(is.na(cnvc_levels$ELCODE) | trimws(cnvc_levels$ELCODE) == "")
-cats(r_cnvc_mask)
-
-# Save the raster as 8-bit unsigned integer
-cnvc_crop_out_path <- file.path(cnvc_cropped_dir, "cnvc_crop_bbox.tif")
+# Save the raster as unsigned integer
+cnvc_crop_out_path <- file.path(cnvc_cropped_dir, "cnvc_crop_bbox_Dec2026.tif")
 writeRaster(r_cnvc_mask, cnvc_crop_out_path, datatype = "INT2U", 
             gdal = c("COMPRESS=LZW", "TILED=YES", "BLOCKXSIZE=256", "BLOCKYSIZE=256"),
             NAflag = 65535,
@@ -189,6 +207,7 @@ writeRaster(r_cnvc_mask, cnvc_crop_out_path, datatype = "INT2U",
 cnvc_algn <- resample(r_cnvc_mask, sa, method = "near")
 plot(cnvc_algn)
 cnvc_algn
+origin(cnvc_algn) # 6.696121 -2.550334
 
 #class       : SpatRaster
 #size        : 86539, 130223, 1  (nrow, ncol, nlyr)
@@ -207,6 +226,7 @@ cnvc_algn
 freq_table3 <- freq(cnvc_algn) 
 print(freq_table3) 
 
+# Oct2025 version:
 #    layer value     count
 #1       1  G016     22021
 #2       1  G020      4310
@@ -417,6 +437,181 @@ writeRaster(cnvc_algn, cnvc_out_path, datatype = "INT2U",
             NAflag = 65535,
             overwrite = TRUE)
 
+# crop and mask to study area
+cnvc_algn_crop <- crop(cnvc_algn, sa)
+cnvc_algn_mask <- mask(cnvc_algn_crop, sa)
+
+plot(cnvc_algn_mask)
+cnvc_algn_mask
+origin(cnvc_algn_mask) # 6.696121 -2.550334
+
+# class       : SpatRaster
+# size        : 86539, 130223, 1  (nrow, ncol, nlyr)
+# resolution  : 30, 30  (x, y)
+# extent      : -2321003, 1585687, 270327.4, 2866497  (xmin, xmax, ymin, ymax)
+# coord. ref. : North_America_Albers_Equal_Area_Conic (ESRI:102008)
+# source      : spat_2e4282a071b7c_189480_hn1JHs296zpoh7J.tif
+# color table : 1
+# varname     : class_study_area_aligned_cnvc_Dec2025
+# categories  : ELCODE, GNAME, GNAME2, Grank, RndGrank, ClassifCD, NATURAL_, WETLAND, NSX_LINK, NATIONS, SUBNATIONS, BiomeKey, BiomeName, SubBiKey, SubBiNam, EcoBiKey, EcoBiName, DivKey, DivName, MGKey, MGName, GroupKey, Group_, ClassName, HexCode, Count, Red, Green, Blue
+# name        : ELCODE
+# min value   :   G021
+# max value   :  G9901
+
+# Get values and counts
+freq_table4 <- freq(cnvc_algn_mask) 
+print(freq_table4)
+
+#     layer value     count
+# 1       1  G021       110
+# 2       1  G030       967
+# 3       1  G032      8661
+# 4       1  G045       122
+# 5       1  G046   5272115
+# 6       1  G048  36242379
+# 7       1  G059   7956447
+# 8       1  G061     80715
+# 9       1  G075    568701
+# 10      1  G089     20472
+# 11      1  G125     32312
+# 12      1  G141  15960305
+# 13      1  G145    544763
+# 14      1  G146   8930913
+# 15      1  G147   3848413
+# 16      1  G160       735
+# 17      1  G205       607
+# 18      1  G206     15050
+# 19      1  G209       593
+# 20      1  G210  62367242
+# 21      1  G211   9069466
+# 22      1  G212    247140
+# 23      1  G213   3374349
+# 24      1  G215    174514
+# 25      1  G217   5809802
+# 26      1  G218  68262126
+# 27      1  G219  30596495
+# 28      1  G220   4584631
+# 29      1  G222    282369
+# 30      1  G223  39266412
+# 31      1  G237   1668564
+# 32      1  G240  50837824
+# 33      1  G241  11236550
+# 34      1  G267   1266954
+# 35      1  G271   7158473
+# 36      1  G272   1321168
+# 37      1  G273   5520502
+# 38      1  G285     17224
+# 39      1  G301       786
+# 40      1  G302    533194
+# 41      1  G303      8396
+# 42      1  G304         7
+# 43      1  G305   4316102
+# 44      1  G307       229
+# 45      1  G311       622
+# 46      1  G314     74812
+# 47      1  G316    717387
+# 48      1  G317   8521862
+# 49      1  G318   1007770
+# 50      1  G319   4427249
+# 51      1  G320       284
+# 52      1  G322     79158
+# 53      1  G328  19233933
+# 54      1  G329    138604
+# 55      1  G331  42166737
+# 56      1  G332  10300609
+# 57      1  G333       956
+# 58      1  G345     51045
+# 59      1  G359     34485
+# 60      1  G488    372119
+# 61      1  G498        61
+# 62      1  G499    302842
+# 63      1  G505     34146
+# 64      1  G506   2589216
+# 65      1  G507    864850
+# 66      1  G517     36286
+# 67      1  G520       102
+# 68      1  G521      9782
+# 69      1  G524      1915
+# 70      1  G526     13374
+# 71      1  G527     44650
+# 72      1  G531       762
+# 73      1  G537      1608
+# 74      1  G538        92
+# 75      1  G552       613
+# 76      1  G556      6225
+# 77      1  G565   2421017
+# 78      1  G566   1613818
+# 79      1  G567     23214
+# 80      1  G570      2772
+# 81      1  G571   6580105
+# 82      1  G600       806
+# 83      1  G624      7272
+# 84      1  G638     22081
+# 85      1  G639     72101
+# 86      1  G648   1256314
+# 87      1  G650    249964
+# 88      1  G652       323
+# 89      1  G653    705768
+# 90      1  G655       475
+# 91      1  G673     78756
+# 92      1  G679    350332
+# 93      1  G742   2163359
+# 94      1  G744    166488
+# 95      1  G751   2597659
+# 96      1  G767     15541
+# 97      1  G770    196899
+# 98      1  G800      9207
+# 99      1  G804   1057344
+# 100     1  G806   6395603
+# 101     1  G809       804
+# 102     1  G831   4314743
+# 103     1  G838     71280
+# 104     1  G839   1727066
+# 105     1  G843      1905
+# 106     1  G844      1256
+# 107     1  G849   9087937
+# 108     1  G851   1295160
+# 109     1  G853    258627
+# 110     1  G889   9478141
+# 111     1  G899    398819
+# 112     1  G903    274423
+# 113     1  G904   3496610
+# 114     1  G907   3027353
+# 115     1  G908        10
+# 116     1  G918    399693
+# 117     1  G919   8158641
+# 118     1  G920       313
+# 119     1  G921  42699200
+# 120     1  G922     36513
+# 121     1  G984   1040002
+# 122     1  G990     41485
+# 123     1  G991      4801
+# 124     1  G999    116279
+# 125     1 G1172      1932
+# 126     1 G1176         4
+# 127     1 G1177       611
+# 128     1 G1213   3803601
+# 129     1 G1215   7823152
+# 130     1 G1216    138128
+# 131     1 G8801  37762243
+# 132     1 G8802 375987989
+# 133     1 G8803      4845
+# 134     1 G8804 127413829
+# 135     1 G8805     15033
+# 136     1 G8806   1439676
+# 137     1 G8807 124747768
+# 138     1 G8809      6026
+# 139     1 G9901     38507
+
+# Save the raster as unsigned integer
+cnvc_out_path <- file.path(cnvc_masked_dir, "cnvc_algn_mask_Dec2026.tif")
+writeRaster(cnvc_algn_mask, cnvc_out_path, datatype = "INT2U", 
+            gdal = c("COMPRESS=LZW", "TILED=YES", "BLOCKXSIZE=256", "BLOCKYSIZE=256"),
+            NAflag = 65535,
+            overwrite = TRUE)
+
+#######################################################################################
+
 # need broad categories to reclassify to binary
 
 # load cropped raster
@@ -433,9 +628,9 @@ cnvc_cat <- read_excel(cnvc_cat_file)
 head(cnvc_cat)
 
 # Inspect current levels (RAT)
-lev <- levels(cnvc_algn)[[1]]   # data.frame or NULL if not categorical
+lev <- levels(cnvc_algn_mask)[[1]]   # data.frame or NULL if not categorical
 if (is.null(lev)) {
-  stop("cnvc_algn does not have a levels table (RAT)")
+  stop("cnvc_algn_mask does not have a levels table (RAT)")
 }
 
 # Look at column names to find the correct join key in the RAT
@@ -490,10 +685,10 @@ lev_joined <- merge(
 )
 
 # Write the joined table back to the raster
-levels(cnvc_algn)[[1]] <- lev_joined
+levels(cnvc_algn_mask)[[1]] <- lev_joined
 
 # check that new field is present
-cats(cnvc_algn)
+cats(cnvc_algn_mask)
 
 # Define the mapping from Broad_Cat -> binary (0/1/NA)
 bcat_to_bin <- function(bc) {
@@ -537,18 +732,29 @@ lut <- data.frame(
 
 # Use classify with a two-column data.frame for exact value mapping
 # 'others=NA' means any raster value not present in 'from' becomes NA 
-cnvc_algn_binary <- classify(cnvc_algn, rcl = lut, others = NA)
+cnvc_algn_binary <- classify(cnvc_algn_mask, rcl = lut, others = NA)
 
 # Verify results and plot
 print(cnvc_algn_binary)
 plot(cnvc_algn_binary, main = "Binary reclass by Broad_Cat (1 = grass)")
 
+# class       : SpatRaster
+# size        : 86539, 130223, 1  (nrow, ncol, nlyr)
+# resolution  : 30, 30  (x, y)
+# extent      : -2321003, 1585687, 270327.4, 2866497  (xmin, xmax, ymin, ymax)
+# coord. ref. : North_America_Albers_Equal_Area_Conic (ESRI:102008)
+# source      : spat_2e42877f774f7_189480_lwU2fR7NDl3n2BP.tif
+# varname     : class_study_area_aligned_cnvc_Dec2025
+# name        : ELCODE
+# min value   :      0
+# max value   :      1
+
 # Check unique output values (should be 0, 1, and NA)
-unique_vals <- unique(values(cnvc_algn_binary, mat = FALSE))
-print(unique_vals)
+unique_vals_bin <- unique(values(cnvc_algn_binary, mat = FALSE))
+print(unique_vals_bin)
 
 # Save the raster as 8-bit unsigned integer
-cnvc_binary_out_path <- file.path(cnvc_aligned_dir, "cnvc_algn_binary.tif")
+cnvc_binary_out_path <- file.path(cnvc_masked_dir, "cnvc_algn_mask_binary_Dec2026.tif")
 writeRaster(cnvc_algn_binary, cnvc_binary_out_path, datatype = "INT1U", 
             gdal = c("COMPRESS=LZW", "TILED=YES", "BLOCKXSIZE=256", "BLOCKYSIZE=256"),
             NAflag = 255,
@@ -596,18 +802,18 @@ lut_nt <- data.frame(
 
 # Use classify with a two-column data.frame for exact value mapping
 # 'others=NA' means any raster value not present in 'from' becomes NA 
-cnvc_algn_nattam <- classify(cnvc_algn, rcl = lut_nt, others = NA)
+cnvc_algn_nattam <- classify(cnvc_algn_mask, rcl = lut_nt, others = NA)
 
 # Verify results and plot
 cnvc_algn_nattam
 plot(cnvc_algn_nattam, main = "Native vs. tame reclass by Broad_Cat (1 = tame, 2 = native)")
 
 # Check unique output values (should be 0, 1, 2, and NA)
-unique_vals_nt <- unique(values(cnvc_algn_nattam, mat = FALSE))
-print(unique_vals_nt)
+# unique_vals_nt <- unique(values(cnvc_algn_nattam, mat = FALSE))
+# print(unique_vals_nt)
 
 # Save the raster as 8-bit unsigned integer
-cnvc_nt_out_path <- file.path(cnvc_aligned_dir, "cnvc_algn_natvtam.tif")
+cnvc_nt_out_path <- file.path(cnvc_masked_dir, "cnvc_algn_mask_natvtam_Dec2026.tif")
 writeRaster(cnvc_algn_nattam, cnvc_nt_out_path, datatype = "INT1U", 
             gdal = c("COMPRESS=LZW", "TILED=YES", "BLOCKXSIZE=256", "BLOCKYSIZE=256"),
             NAflag = 255,
@@ -651,7 +857,7 @@ lut_n <- data.frame(
 
 # Use classify with a two-column data.frame for exact value mapping
 # 'others=NA' means any raster value not present in 'from' becomes NA 
-cnvc_algn_native <- classify(cnvc_algn, rcl = lut_n, others = NA)
+cnvc_algn_native <- classify(cnvc_algn_mask, rcl = lut_n, others = NA)
 
 # Verify results and plot
 print(cnvc_algn_native)
@@ -662,7 +868,7 @@ plot(cnvc_algn_native, main = "Native grass")
 #print(unique_vals_n)
 
 # Save the raster as 8-bit unsigned integer
-cnvc_n_out_path <- file.path(cnvc_aligned_dir, "cnvc_algn_native.tif")
+cnvc_n_out_path <- file.path(cnvc_masked_dir, "cnvc_algn_mask_native_Dec2026.tif")
 writeRaster(cnvc_algn_native, cnvc_n_out_path, datatype = "INT1U", 
             gdal = c("COMPRESS=LZW", "TILED=YES", "BLOCKXSIZE=256", "BLOCKYSIZE=256"),
             NAflag = 255,
@@ -712,7 +918,7 @@ lut_rud <- data.frame(
 
 # Use classify with a two-column data.frame for exact value mapping
 # 'others=NA' means any raster value not present in 'from' becomes NA 
-cnvc_algn_ruderal <- classify(cnvc_algn, rcl = lut_rud, others = NA)
+cnvc_algn_ruderal <- classify(cnvc_algn_mask, rcl = lut_rud, others = NA)
 
 # Verify results and plot
 print(cnvc_algn_ruderal)
@@ -723,7 +929,7 @@ plot(cnvc_algn_ruderal, main = "Ruderal grass")
 #print(unique_vals_rud)
 
 # Save the raster as 8-bit unsigned integer
-cnvc_rud_out_path <- file.path(cnvc_aligned_dir, "cnvc_algn_ruderal.tif")
+cnvc_rud_out_path <- file.path(cnvc_masked_dir, "cnvc_algn_mask_ruderal_Dec2026.tif")
 writeRaster(cnvc_algn_ruderal, cnvc_rud_out_path, datatype = "INT1U", 
             gdal = c("COMPRESS=LZW", "TILED=YES", "BLOCKXSIZE=256", "BLOCKYSIZE=256"),
             NAflag = 255,
@@ -773,7 +979,7 @@ lut_past <- data.frame(
 
 # Use classify with a two-column data.frame for exact value mapping
 # 'others=NA' means any raster value not present in 'from' becomes NA 
-cnvc_algn_past <- classify(cnvc_algn, rcl = lut_past, others = NA)
+cnvc_algn_past <- classify(cnvc_algn_mask, rcl = lut_past, others = NA)
 
 # Verify results and plot
 print(cnvc_algn_past)
@@ -784,13 +990,13 @@ plot(cnvc_algn_past, main = "Ag pasture/hay")
 #print(unique_vals_past)
 
 # Save the raster as 8-bit unsigned integer
-cnvc_past_out_path <- file.path(cnvc_aligned_dir, "cnvc_algn_agpasturehay.tif")
+cnvc_past_out_path <- file.path(cnvc_aligned_dir, "cnvc_algn_mask_agpasturehay_Dec2026.tif")
 writeRaster(cnvc_algn_past, cnvc_past_out_path, datatype = "INT1U", 
             gdal = c("COMPRESS=LZW", "TILED=YES", "BLOCKXSIZE=256", "BLOCKYSIZE=256"),
             NAflag = 255,
             overwrite = TRUE)
 
-####### for pilot area
+############################ for pilot area ##################################
 
 # Load study area raster
 pa <- rast(pa_file)
@@ -877,7 +1083,7 @@ writeRaster(cnvc_nt_masked, cnvc_nt_pa_out_path, datatype = "INT1U",
             NAflag = 255,
             overwrite = TRUE)
 
-################
+########################################################################################
 
 ######### crop and mask to study area
 
