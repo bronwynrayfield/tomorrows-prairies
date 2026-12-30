@@ -51,10 +51,16 @@ ecoprov_file <- file.path(ecoprov_root, "ecoprovince_clean_classSA_Oct2026.shp")
 
 # CCS shapefile
 #ccs_file <- file.path(ccs_root, "CCS_2021_aligned_class_sa.shp")
-ccs_file <- file.path(ccs_root, "lccs000b21a_e_classSA.shp")
+#ccs_file <- file.path(ccs_root, "lccs000b21a_e_classSA.shp")
+# run for both:
+ccs_file <- file.path(ccs_root, "lccs000b21a_e_5prov.shp")
+ccs_file <- file.path(ccs_root, "lccs000b21a_e_tempscope.shp")
 
 # CAR shapefile
-car_file <- file.path(car_root, "lcar000b21a_e_classSA.shp")
+#car_file <- file.path(car_root, "lcar000b21a_e_classSA.shp")
+# run for both:
+car_file <- file.path(car_root, "lcar000b21a_e_5prov.shp")
+car_file <- file.path(car_root, "lcar000b21a_e_tempscope.shp")
 
 #------ use study area file as snap raster ------#
 
@@ -118,72 +124,126 @@ ccs_vect <- vect(ccs_file)
 plot(ccs_vect)
 ccs_vect
 
+# FOR 5 PROVINCES:
 # class       : SpatVector
 # geometry    : polygons
-# dimensions  : 908, 8  (geometries, attributes)
-# extent      : 3690783, 7580952, 659305, 3539989  (xmin, xmax, ymin, ymax)
-# source      : lccs000b21a_e_classSA.shp
+# dimensions  : 879, 8  (geometries, attributes)
+# extent      : 3689321, 7581711, 659305, 3539818  (xmin, xmax, ymin, ymax)
+# source      : lccs000b21a_e_5prov.shp
 # coord. ref. : NAD83 / Statistics Canada Lambert (EPSG:3347)
-# names       :  CCSUID            DGUID           CCSNAME LANDAREA PRUID num_parts Shape_Leng  Shape_Area
-# type        :   <chr>            <chr>             <chr>    <num> <chr>     <num>      <num>       <num>
-# values      : 2471015 2021S05022471015 Saint-TÃ©lesphore  78.5762    24         1    29012.7 1.07715e+07
-#               2471115 2021S05022471115   Sainte-Justine~  84.5866    24         1    1648.63      128309
-#               2476008 2021S05022476008   Saint-AndrÃ©-d~  97.6893    24         7    1185.03     76895.1
+# names       :  CCSUID            DGUID         CCSNAME LANDAREA PRUID num_parts Shape_Leng  Shape_Area
+# type        :   <chr>            <chr>           <chr>    <num> <chr>     <num>      <num>       <num>
+# values      : 3501005 2021S05023501005 South Glengarry  616.826    35        53     198341 6.40642e+08
+#               3501011 2021S05023501011  South Stormont  509.216    35        50     210179 5.29477e+08
+#               3501020 2021S05023501020    South Dundas  521.542    35        30     154406 5.42376e+08
+
+# FOR TEMPERATE SCOPE:
+# class       : SpatVector
+# geometry    : polygons
+# dimensions  : 816, 8  (geometries, attributes)
+# extent      : 3742309, 7581711, 659305, 3539818  (xmin, xmax, ymin, ymax)
+# source      : lccs000b21a_e_tempscope.shp
+# coord. ref. : NAD83 / Statistics Canada Lambert (EPSG:3347)
+# names       :  CCSUID            DGUID         CCSNAME LANDAREA PRUID num_parts Shape_Leng  Shape_Area
+# type        :   <chr>            <chr>           <chr>    <num> <chr>     <num>      <num>       <num>
+# values      : 3501005 2021S05023501005 South Glengarry  616.826    35        53     198341 6.40642e+08
+#               3501011 2021S05023501011  South Stormont  509.216    35        50     210179 5.29477e+08
+#               3501020 2021S05023501020    South Dundas  521.542    35        30     154406 5.42376e+08
 
 # Reproject CCS shapefile to match reference raster CRS
 ccs_vect_proj <- project(ccs_vect, sa)
 ccs_vect_proj
 plot(ccs_vect_proj)
 
+# FOR 5 PROVINCES:
 # class       : SpatVector
 # geometry    : polygons
-# dimensions  : 908, 8  (geometries, attributes)
-# extent      : -2320811, 1585686, 271563.3, 2866404  (xmin, xmax, ymin, ymax)
+# dimensions  : 879, 8  (geometries, attributes)
+# extent      : -2320580, 1586368, 271563.3, 2866290  (xmin, xmax, ymin, ymax)
 # coord. ref. : North_America_Albers_Equal_Area_Conic (ESRI:102008)
-# names       :  CCSUID            DGUID           CCSNAME LANDAREA PRUID num_parts Shape_Leng  Shape_Area
-# type        :   <chr>            <chr>             <chr>    <num> <chr>     <num>      <num>       <num>
-# values      : 2471015 2021S05022471015 Saint-TÃ©lesphore  78.5762    24         1    29012.7 1.07715e+07
-#               2471115 2021S05022471115   Sainte-Justine~  84.5866    24         1    1648.63      128309
-#               2476008 2021S05022476008   Saint-AndrÃ©-d~  97.6893    24         7    1185.03     76895.1
+# names       :  CCSUID            DGUID         CCSNAME LANDAREA PRUID num_parts Shape_Leng  Shape_Area
+# type        :   <chr>            <chr>           <chr>    <num> <chr>     <num>      <num>       <num>
+# values      : 3501005 2021S05023501005 South Glengarry  616.826    35        53     198341 6.40642e+08
+#               3501011 2021S05023501011  South Stormont  509.216    35        50     210179 5.29477e+08
+#               3501020 2021S05023501020    South Dundas  521.542    35        30     154406 5.42376e+08
+
+# FOR TEMPERATE SCOPE:
+# class       : SpatVector
+# geometry    : polygons
+# dimensions  : 816, 8  (geometries, attributes)
+# extent      : -2320580, 1586368, 271563.3, 2866290  (xmin, xmax, ymin, ymax)
+# coord. ref. : North_America_Albers_Equal_Area_Conic (ESRI:102008)
+# names       :  CCSUID            DGUID         CCSNAME LANDAREA PRUID num_parts Shape_Leng  Shape_Area
+# type        :   <chr>            <chr>           <chr>    <num> <chr>     <num>      <num>       <num>
+# values      : 3501005 2021S05023501005 South Glengarry  616.826    35        53     198341 6.40642e+08
+#               3501011 2021S05023501011  South Stormont  509.216    35        50     210179 5.29477e+08
+#               3501020 2021S05023501020    South Dundas  521.542    35        30     154406 5.42376e+08
 
 # Export aligned shapefile
-writeVector(ccs_vect_proj, file.path(ccs_root, "ccs_reproj_classSA.shp"))
+writeVector(ccs_vect_proj, file.path(ccs_root, "ccs_reproj_tempscope.shp"))
 
 #------ CAR ------#
 car_vect <- vect(car_file)
 plot(car_vect)
 car_vect
 
+# FOR 5 PROVINCES:
 # class       : SpatVector
 # geometry    : polygons
-# dimensions  : 47, 9  (geometries, attributes)
-# extent      : 3690783, 7580952, 659305, 3539989  (xmin, xmax, ymin, ymax)
-# source      : lcar000b21a_e_classSA.shp
+# dimensions  : 40, 9  (geometries, attributes)
+# extent      : 3689321, 7581711, 659305, 3539818  (xmin, xmax, ymin, ymax)
+# source      : lcar000b21a_e_5prov.shp
 # coord. ref. : NAD83 / Statistics Canada Lambert (EPSG:3347)
-# names       : CARUID         DGUID        CARENAME        CARFNAME LANDAREA PRUID num_parts Shape_Leng  Shape_Area
-# type        :  <chr>         <chr>           <chr>           <chr>    <num> <chr>     <num>      <num>       <num>
-# values      :   2408 2021S05012408       Outaouais       Outaouais  30457.5    24         1     448160 2.27489e+08
-#                 2409 2021S05012409     Laurentides     Laurentides  20557.4    24        47    64054.9  3.5877e+07
-#                 2410 2021S05012410 Abitibi-TÃ©mis~ Abitibi-TÃ©mis~   764632    24     10534
+# names       : CARUID         DGUID        CARENAME        CARFNAME LANDAREA PRUID num_parts  Shape_Leng  Shape_Area
+# type        :  <chr>         <chr>           <chr>           <chr>    <num> <chr>     <num>       <num>       <num>
+# values      :   3501 2021S05013501 Southern Ontar~ RÃ©gion du Sud~  21492.2    35      1717 2.99777e+06 2.29304e+10
+#                 3502 2021S05013502 Western Ontari~ RÃ©gion de l'O~    26745    35       943 2.13032e+06 2.87087e+10
+#                 3503 2021S05013503 Central Ontari~ RÃ©gion du Cen~  37659.8    35     12892  7.2327e+06 4.31215e+10
+
+# FOR TEMPERATE SCOPE:
+# class       : SpatVector
+# geometry    : polygons
+# dimensions  : 39, 9  (geometries, attributes)
+# extent      : 3689321, 7581711, 659305, 3539818  (xmin, xmax, ymin, ymax)
+# source      : lcar000b21a_e_tempscope.shp
+# coord. ref. : NAD83 / Statistics Canada Lambert (EPSG:3347)
+# names       : CARUID         DGUID        CARENAME        CARFNAME LANDAREA PRUID num_parts  Shape_Leng  Shape_Area
+# type        :  <chr>         <chr>           <chr>           <chr>    <num> <chr>     <num>       <num>       <num>
+# values      :   3501 2021S05013501 Southern Ontar~ RÃ©gion du Sud~  21492.2    35      1717 2.99777e+06 2.29304e+10
+#                 3502 2021S05013502 Western Ontari~ RÃ©gion de l'O~    26745    35       943 2.13032e+06 2.87087e+10
+#                 3503 2021S05013503 Central Ontari~ RÃ©gion du Cen~  37659.8    35     12892  7.2327e+06 4.31215e+10
 
 # Reproject CCS shapefile to match reference raster CRS
 car_vect_proj <- project(car_vect, sa)
 car_vect_proj
 plot(car_vect_proj)
 
+# FOR 5 PROVINCES:
 # class       : SpatVector
 # geometry    : polygons
-# dimensions  : 47, 9  (geometries, attributes)
-# extent      : -2320811, 1585686, 271563.3, 2866404  (xmin, xmax, ymin, ymax)
+# dimensions  : 40, 9  (geometries, attributes)
+# extent      : -2320580, 1586368, 271563.3, 2866290  (xmin, xmax, ymin, ymax)
 # coord. ref. : North_America_Albers_Equal_Area_Conic (ESRI:102008)
-# names       : CARUID         DGUID        CARENAME        CARFNAME LANDAREA PRUID num_parts Shape_Leng  Shape_Area
-# type        :  <chr>         <chr>           <chr>           <chr>    <num> <chr>     <num>      <num>       <num>
-# values      :   2408 2021S05012408       Outaouais       Outaouais  30457.5    24         1     448160 2.27489e+08
-#                 2409 2021S05012409     Laurentides     Laurentides  20557.4    24        47    64054.9  3.5877e+07
-#                 2410 2021S05012410 Abitibi-TÃ©mis~ Abitibi-TÃ©mis~   764632    24     10534 
+# names       : CARUID         DGUID        CARENAME        CARFNAME LANDAREA PRUID num_parts  Shape_Leng  Shape_Area
+# type        :  <chr>         <chr>           <chr>           <chr>    <num> <chr>     <num>       <num>       <num>
+# values      :   3501 2021S05013501 Southern Ontar~ RÃ©gion du Sud~  21492.2    35      1717 2.99777e+06 2.29304e+10
+#                 3502 2021S05013502 Western Ontari~ RÃ©gion de l'O~    26745    35       943 2.13032e+06 2.87087e+10
+#                 3503 2021S05013503 Central Ontari~ RÃ©gion du Cen~  37659.8    35     12892  7.2327e+06 4.31215e+10 
 
+# FOR TEMPERATE SCOPE:
+# class       : SpatVector
+# geometry    : polygons
+# dimensions  : 39, 9  (geometries, attributes)
+# extent      : -2320580, 1586368, 271563.3, 2866290  (xmin, xmax, ymin, ymax)
+# coord. ref. : North_America_Albers_Equal_Area_Conic (ESRI:102008)
+# names       : CARUID         DGUID        CARENAME        CARFNAME LANDAREA PRUID num_parts  Shape_Leng  Shape_Area
+# type        :  <chr>         <chr>           <chr>           <chr>    <num> <chr>     <num>       <num>       <num>
+# values      :   3501 2021S05013501 Southern Ontar~ RÃ©gion du Sud~  21492.2    35      1717 2.99777e+06 2.29304e+10
+#                 3502 2021S05013502 Western Ontari~ RÃ©gion de l'O~    26745    35       943 2.13032e+06 2.87087e+10
+#                 3503 2021S05013503 Central Ontari~ RÃ©gion du Cen~  37659.8    35     12892  7.2327e+06 4.31215e+10
+                
 # Export aligned shapefile
-writeVector(car_vect_proj, file.path(car_root, "car_reproj_classSA.shp"))
+writeVector(car_vect_proj, file.path(car_root, "car_reproj_tempscope.shp"))
 
 ################### ALIGN RASTERS ###################
 
@@ -266,17 +326,31 @@ origin(ccs_rast) # 6.696121 -2.550334
 ccs_rast
 plot(ccs_rast)
 
+# FOR 5 PROVINCES:
 # class       : SpatRaster
 # size        : 86539, 130223, 1  (nrow, ncol, nlyr)
 # resolution  : 30, 30  (x, y)
 # extent      : -2321003, 1585687, 270327.4, 2866497  (xmin, xmax, ymin, ymax)
 # coord. ref. : North_America_Albers_Equal_Area_Conic (ESRI:102008)
-# source      : spat_c34811f212c_49992_o8up7yuDdJ6XHBX.tif
+# source      : spat_52f029cf51aa_21232_o8up7yuDdJ6XHBX.tif
 # varname     : class_study_area_aligned_cnvc_Dec2025
 # categories  : CCSUID
-# name        : CCSUID
-# min value   : 2471015
-# max value   : 6205033
+# name        :  CCSUID
+# min value   : 3501005
+# max value   : 5959007
+
+# FOR TEMPERATE SCOPE: 
+# class       : SpatRaster
+# size        : 86539, 130223, 1  (nrow, ncol, nlyr)
+# resolution  : 30, 30  (x, y)
+# extent      : -2321003, 1585687, 270327.4, 2866497  (xmin, xmax, ymin, ymax)
+# coord. ref. : North_America_Albers_Equal_Area_Conic (ESRI:102008)
+# source      : spat_52f037197d6_21232_USRUenhvkoHhg0e.tif
+# varname     : class_study_area_aligned_cnvc_Dec2025
+# categories  : CCSUID
+# name        :  CCSUID
+# min value   : 3501005
+# max value   : 5957022
 
 # Make categorical
 #ccs_rast <- as.factor(ccs_rast)
@@ -285,10 +359,10 @@ plot(ccs_rast)
 # export a lookup table for future analyses
 ccs_lookup <- levels(ccs_rast)[[1]]
 
-write_csv(ccs_lookup, file.path(ccs_root, "ccs_aligned_class_sa_rast_lookup_Dec2026.csv"))
+write_csv(ccs_lookup, file.path(ccs_root, "ccs_aligned_tempscope_rast_lookup_Dec2026.csv"))
 
 # Save the raster as unsigned integer
-ccs_out_path <- file.path(ccs_root, "ccs_aligned_class_sa_rast.tif")
+ccs_out_path <- file.path(ccs_root, "ccs_aligned_tempscope_rast.tif")
 writeRaster(ccs_rast, ccs_out_path, datatype = "INT2U", 
             gdal = c("COMPRESS=LZW", "TILED=YES", "BLOCKXSIZE=256", "BLOCKYSIZE=256"),
             NAflag = 65535,
@@ -324,19 +398,19 @@ plot(car_rast)
 # resolution  : 30, 30  (x, y)
 # extent      : -2321003, 1585687, 270327.4, 2866497  (xmin, xmax, ymin, ymax)
 # coord. ref. : North_America_Albers_Equal_Area_Conic (ESRI:102008)
-# source      : spat_c34813be4765_49992_zxzxx9jyyx6UnnI.tif
+# source      : spat_52f06d999_21232_DvggOkjkTOQeAAI.tif
 # varname     : class_study_area_aligned_cnvc_Dec2025
 # categories  : CARUID
 # name        : CARUID
-# min value   :   2408
-# max value   :   6201
+# min value   :   3501
+# max value   :   5908
 
 # Make categorical
 #car_rast <- as.factor(car_rast)
 #plot(car_rast)
 
 # Save the raster as unsigned integer
-car_out_path <- file.path(car_root, "car_aligned_class_sa_rast.tif")
+car_out_path <- file.path(car_root, "car_aligned_tempscope_rast.tif")
 writeRaster(car_rast, car_out_path, datatype = "INT2U", 
             gdal = c("COMPRESS=LZW", "TILED=YES", "BLOCKXSIZE=256", "BLOCKYSIZE=256"),
             NAflag = 65535,
@@ -707,20 +781,20 @@ CCS %>% mutate(validity = st_is_valid(geometry, reason = TRUE)) %>%
 
 #                                                     validity   n
 # 1 Ring Self-intersection[-265351.582077401 1243244.17378703]   1
-# 2 Ring Self-intersection[-425199.481902382 1257887.94375526]   1
-# 3  Ring Self-intersection[-500299.83332656 1423373.38219775]   1
-# 4 Ring Self-intersection[-683654.978702094 1557619.94050357]   1
-# 5  Ring Self-intersection[1187134.82947533 690833.081268299]   1
-# 6  Ring Self-intersection[1193351.32275183 665355.799691318]   1
-# 7                                             Valid Geometry 902
+# 2 Ring Self-intersection[-425199.481807293 1257887.94376629]   1
+# 3 Ring Self-intersection[-500299.833335829 1423373.38230306]   1
+# 4 Ring Self-intersection[-683654.978616255 1557619.94062223]   1
+# 5  Ring Self-intersection[1187134.82947501 690833.081372408]   1
+# 6  Ring Self-intersection[1193351.32284451 665355.799687393]   1
+# 7                                             Valid Geometry 873
 
 CAR %>% mutate(validity = st_is_valid(geometry, reason = TRUE)) %>%
   st_drop_geometry() %>% count(validity)
 
 #                                                    validity  n
-# 1 Ring Self-intersection[1187134.82947533 690833.081268299]  1
-# 2 Ring Self-intersection[1193351.32275183 665355.799691318]  1
-# 3                                            Valid Geometry 45
+# 1 Ring Self-intersection[1187134.82947501 690833.081372408]  1
+# 2 Ring Self-intersection[1193351.32284451 665355.799687393]  1
+# 3                                            Valid Geometry 38
 
 prov %>% mutate(validity = st_is_valid(geometry, reason = TRUE)) %>%
   st_drop_geometry() %>% count(validity)
@@ -754,8 +828,10 @@ check_hierarchy <- function(child, parent, tolerance = 10) { # coverage toleranc
   # Compare combined geographic coverage
   child_union <- st_union(st_geometry(child))
   parent_union <- st_union(st_geometry(parent))
-  missing_area <- st_area(st_difference(parent_union, child_union))
-  extra_area <- st_area(st_difference(child_union, parent_union))
+
+  # Calculate total area of gaps and excess coverage
+  missing_area <- sum(st_area(st_difference(parent_union, child_union)))
+  extra_area <- sum(st_area(st_difference(child_union, parent_union)))
   
   # Check overlapping polygons within each layer
   child_overlap <- st_overlaps(child)
@@ -815,16 +891,16 @@ bind_rows(
 
 # with or without repairing invalid geometries (1 or 10 m2 tolerance):
 #   hierarchy    test                                       value expected pass 
-# 1 CCS --> CAR  Children contained in exactly one parent     858      908 FALSE
-# 2 CCS --> CAR  Children intersecting multiple parents       453        0 FALSE
-# 3 CCS --> CAR  Missing coverage (m2)                       5485        0 FALSE
-# 4 CCS --> CAR  Extra coverage (m2)                       144146        0 FALSE
+# 1 CCS --> CAR  Children contained in exactly one parent     879      879 TRUE
+# 2 CCS --> CAR  Children intersecting multiple parents       411        0 FALSE
+# 3 CCS --> CAR  Missing coverage (m2)                          0        0 TRUE
+# 4 CCS --> CAR  Extra coverage (m2)                            0        0 TRUE
 # 5 CCS --> CAR  Overlapping child features               2   e 0        0 FALSE # T after repair
 # 6 CCS --> CAR  Overlapping parent features              0              0 TRUE 
-# 7 CAR --> prov Children contained in exactly one parent 4   e 0       47 FALSE
-# 8 CAR --> prov Children intersecting multiple parents   3.3 e 1        0 FALSE
-# 9 CAR --> prov Missing coverage (m2)                    5.98e12        0 FALSE
-# 10 CAR --> prov Extra coverage (m2)                      1.52e 3        0 FALSE
+# 7 CAR --> prov Children contained in exactly one parent 4   e 0       40 FALSE
+# 8 CAR --> prov Children intersecting multiple parents   2.6 e 1        0 FALSE
+# 9 CAR --> prov Missing coverage (m2)                    5.97e12        0 FALSE
+# 10 CAR --> prov Extra coverage (m2)                      0              0 TRUE
 # 11 CAR --> prov Overlapping child features               0              0 TRUE 
 # 12 CAR --> prov Overlapping parent features              0              0 TRUE
 

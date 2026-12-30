@@ -28,13 +28,16 @@ pglc_file <- file.path(proc_data_dir, "aafc_pglc/aligned/pglc_reproj_algn_natvta
 ngi_file  <- file.path(proc_data_dir, "cfga_ngi/aligned/cfga_ngi_merged_reproj_algn_natvtam_good.tif")
 gpw_file  <- file.path(proc_data_dir, "wri_gpw_ann/masked/gpw_reproj_algn_natvtam_noshrub_masked.tif")
 eccc_file <- file.path(proc_data_dir, "eccc_grass/masked/eccc_reclass_reproj_algn_natvtam_masked.tif")
+cnvc_file <- file.path(proc_data_dir, "natureserve_cnvc/masked/cnvc_algn_mask_natvtam_Dec2026.tif")
 
+pe_file <- "R:/CanadianGrasslands/processeddatasets/boundaries/national-ecological-framework-for-canada/Ecozones/prairies_ecozone_algn_rast.tif"
+  
 hard_class    <- rast(hard_class_file)
 hard_class_m1 <- rast(hard_class_m1_file)
-hard_class_m2 <- rast(hard_class_m1_file)
-hard_class_m3 <- rast(hard_class_m1_file)
-hard_class_m4 <- rast(hard_class_m1_file)
-hard_class_m5 <- rast(hard_class_m1_file)
+hard_class_m2 <- rast(hard_class_m2_file)
+hard_class_m3 <- rast(hard_class_m3_file)
+hard_class_m4 <- rast(hard_class_m4_file)
+hard_class_m5 <- rast(hard_class_m5_file)
 
 aci  <- rast(aci_file)
 luts <- rast(luts_file)
@@ -42,6 +45,7 @@ pglc <- rast(pglc_file)
 ngi  <- rast(ngi_file)
 gpw  <- rast(gpw_file)
 eccc <- rast(eccc_file)
+cnvc <- rast(cnvc_file)
 
 hard_class
 aci
@@ -579,6 +583,161 @@ freq(comparison_eccc)
 # 8     1 eccc_native_CM_tame   2,053,615
 # 9     1         both_native  67,940,075
 
+#------- compare CNVC and consensus map -------#
+
+# reclassify CNVC to match
+cnvc_reclass <- classify(cnvc, rcl = matrix(c(
+  0, 1, # Non-grass
+  1, 2, # Tame grassland
+  2, 3), # Native grass
+  ncol = 2, byrow = TRUE))
+
+# crop CNVC to extent of consensus map
+cnvc_reclass_crop <- crop(cnvc_reclass, hard_class)
+cnvc_reclass_mask <- mask(cnvc_reclass_crop, hard_class)
+
+# verify alignment
+compareGeom(cnvc_reclass_mask, hard_class, stopOnError = TRUE)
+
+plot(cnvc_reclass_mask)
+freq(cnvc_reclass_mask)
+#   layer value     count
+# 1     1     1 398,658,936
+# 2     1     2  98,154,904
+# 3     1     3  90,813,780
+
+# define comparison
+comparison_cnvc <- ((cnvc_reclass_mask * 10) + hard_class)
+names(comparison_cnvc) <- "cnvc_vs_consensus"
+
+# 11 = LULC non-grass, hard_class non-grass
+# 12 = LULC non-grass, hard_class tame
+# 13 = LULC non-grass, hard_class native
+# 
+# 21 = LULC tame,      hard_class non-grass
+# 22 = LULC tame,      hard_class tame
+# 23 = LULC tame,      hard_class native
+# 
+# 31 = LULC native,    hard_class non-grass
+# 32 = LULC native,    hard_class tame
+# 33 = LULC native,    hard_class native
+
+levels(comparison_cnvc) <- data.frame(
+  value = c(11,12,13,21,22,23,31,32,33),
+  class = c(
+    "both_non_grass",
+    "cnvc_non_CM_tame",
+    "cnvc_non_CM_native",
+    "cnvc_tame_CM_non",
+    "both_tame",
+    "cnvc_tame_CM_native",
+    "cnvc_native_CM_non",
+    "cnvc_native_CM_tame",
+    "both_native"
+  )
+)
+
+# export
+writeRaster(comparison_cnvc, file.path(results_dir, "cnvc_vs_hardclass.tif"),
+            overwrite = TRUE,
+            wopt = list(
+              datatype = "INT2U",
+              gdal = c("COMPRESS=ZSTD", "TILED=YES", "BIGTIFF=YES")))
+
+comparison_cnvc_export <- comparison_cnvc
+
+levels(comparison_cnvc_export) <- NULL
+
+writeRaster(
+  comparison_cnvc_export,
+  file.path(results_dir, "cnvc_vs_hardclass_numeric.tif"),
+  overwrite = TRUE,
+  wopt = list(
+    datatype = "INT2U",
+    gdal = c("COMPRESS=ZSTD", "TILED=YES", "BIGTIFF=YES")))
+
+# examine
+plot(comparison_cnvc)
+freq(comparison_cnvc)
+
+#   layer               value     count
+# 1     1      both_non_grass 342519986
+# 2     1    cnvc_non_CM_tame  38055857
+# 3     1  cnvc_non_CM_native  18083093
+# 4     1    cnvc_tame_CM_non  65984855
+# 5     1           both_tame  12376312
+# 6     1 cnvc_tame_CM_native  19793737
+# 7     1  cnvc_native_CM_non  25373744
+# 8     1 cnvc_native_CM_tame   8545161
+# 9     1         both_native  56894875
+
+# results for Prairies Ecozone
+
+pe <- rast(pe_file)
+
+plot(pe)
+pe
+comparison_cnvc
+origin(pe)
+origin(comparison_cnvc)
+
+# Crop PE to comparison raster extent
+pe_crop <- crop(pe, comparison_cnvc)
+
+# Align PE to comparison raster grid
+pe_aligned <- resample(pe_crop, comparison_cnvc, method = "near")
+
+# Mask comparison raster
+comparison_cnvc_mask_pe <- mask(comparison_cnvc, pe_aligned)
+
+plot(comparison_cnvc_mask_pe)
+freq(comparison_cnvc_mask_pe)
+
+#   layer               value     count
+# 1     1      both_non_grass 287216724
+# 2     1    cnvc_non_CM_tame  26364780
+# 3     1  cnvc_non_CM_native  16092627
+# 4     1    cnvc_tame_CM_non  64102687
+# 5     1           both_tame  12045199
+# 6     1 cnvc_tame_CM_native  19640956
+# 7     1  cnvc_native_CM_non  24934963
+# 8     1 cnvc_native_CM_tame   8479800
+# 9     1         both_native  56512716
+
+freq(comparison_cnvc_mask_pe) %>%
+  as_tibble() %>%
+  mutate(area_ha = count * 0.09)
+
+#   layer value                   count    area_ha
+# 1     1 both_non_grass      287216724 25,849,505
+# 2     1 cnvc_non_CM_tame     26364780  2,372,830
+# 3     1 cnvc_non_CM_native   16092627  1,448,336
+# 4     1 cnvc_tame_CM_non     64102687  5,769,242
+# 5     1 both_tame            12045199  1,084,068
+# 6     1 cnvc_tame_CM_native  19640956  1,767,686
+# 7     1 cnvc_native_CM_non   24934963  2,244,147
+# 8     1 cnvc_native_CM_tame   8479800    763,182 
+# 9     1 both_native          56512716  5,086,144
+
+# export
+writeRaster(comparison_cnvc_mask_pe, file.path(results_dir, "cnvc_vs_hardclass_pe.tif"),
+            overwrite = TRUE,
+            wopt = list(
+              datatype = "INT2U",
+              gdal = c("COMPRESS=ZSTD", "TILED=YES", "BIGTIFF=YES")))
+
+comparison_cnvc_export_pe <- comparison_cnvc_mask_pe
+
+levels(comparison_cnvc_export_pe) <- NULL
+
+writeRaster(
+  comparison_cnvc_export_pe,
+  file.path(results_dir, "cnvc_vs_hardclass_numeric_pe.tif"),
+  overwrite = TRUE,
+  wopt = list(
+    datatype = "INT2U",
+    gdal = c("COMPRESS=ZSTD", "TILED=YES", "BIGTIFF=YES")))
+
 #------ grassland retention in consensus map ------#
 
 # what percentage of each grass dataset is included in the consensus layer? 
@@ -704,6 +863,8 @@ write.csv(
   file.path(results_dir, "grassland_retention_summary.csv"),
   row.names = FALSE
 )
+
+calc_retention(comparison_cnvc,  "CNVC")
 
 ######################################################################################
 ######################################################################################

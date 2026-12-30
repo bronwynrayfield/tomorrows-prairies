@@ -5,7 +5,7 @@
 
 ##----------------------- Alison Long - June 2026 -------------------------
 
-# STEP 8: Assess accuracy of datasets mapping grasslands by comparing them
+# STEP 9: Assess accuracy of datasets mapping grasslands by comparing them
 #         to ground-truthed point data for 2015 to present using dataset 
 #         generated in script 7.4. This script focuses on the point dataset
 #         derived from crop insurance data and results will be combined with 

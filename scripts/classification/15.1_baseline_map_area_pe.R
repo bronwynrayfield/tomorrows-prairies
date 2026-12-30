@@ -21,6 +21,7 @@ ent_file      <- file.path(results_dir, "new_fusion_global_norm_modext_classdiff
 acc_file      <- file.path(results_dir, "new_fusion_global_norm_modext_classdifficultynorm_31Aug2026/accuracy/cm2_cd_m5_Balanced_Accuracy.tif")
 pe_file       <- file.path(proc_data_dir, "studyarea/modelling_study_area_aligned_cnvc_Jan2026.tif")
 ecodist_file  <- file.path(proc_data_dir, "boundaries/national-ecological-framework-for-canada/Ecodistricts/ecodistricts_clean_rast_Oct2026.tif")
+ecoreg_file   <- file.path(proc_data_dir, "boundaries/national-ecological-framework-for-canada/Ecoregions/ecoregions_clean_aligned_classSA_rast.tif")
 prov_file     <- file.path(proc_data_dir, "boundaries/provinces_prairiesecozone_aligned.shp")
 
 m5       <- rast(m5_file)
@@ -29,6 +30,7 @@ ent      <- rast(ent_file)
 acc      <- rast(acc_file)
 pe       <- rast(pe_file)
 ecodist  <- rast(ecodist_file)
+ecoreg   <- rast(ecoreg_file)
 prov     <- vect(prov_file)
 
 #---- crop and mask m5 map to Prairies Ecozone ----#
@@ -45,6 +47,179 @@ freq(m5_mask)
 # 1     1     1 373,138,249 = non-grass   = 33,582,442 ha
 # 2     1     2  57,628,305 = tame grass   = 5,186,547 ha
 # 3     1     3  88,259,473 = native grass = 7,943,353 ha
+
+#---- consensus map area in Prairies Ecozone by province and ecoregion ----#
+
+prov
+
+prov_rast <- rasterize(prov, m5_mask, field = "PRNAME")
+prov_rast
+plot(prov_rast)
+
+ecoreg
+
+# Crop and align ecoregion raster to consensus map
+ecoreg_crop <- crop(ecoreg, m5_mask)
+ecoreg_mask <- mask(ecoreg_crop, m5_mask)
+
+plot(ecoreg_mask)
+
+# Verify geometry matches
+compareGeom(m5_mask, prov_rast, ecoreg_mask, stopOnError = TRUE)
+
+# export raster
+writeRaster(
+  ecoreg_mask,
+  filename = file.path(results_dir, "ecoregions_pe_rast_bad.tif"),
+  datatype = "INT1U",
+  gdal = c("COMPRESS=LZW", "TILED=YES", "BLOCKXSIZE=256", "BLOCKYSIZE=256"),
+  NAflag = 255,
+  overwrite = TRUE
+)
+
+# Calculate cross-tabulation
+tab <- crosstab(c(m5_mask, prov_rast, ecoreg_mask), long = TRUE)
+tab
+
+# add area calculations
+tab <- tab %>%
+  mutate(
+    hectares = n * 0.09,
+    acres = hectares * 2.47105381)
+
+# add grass class names
+tab <- tab %>%
+  mutate(
+    class = recode(
+      as.character(which.max),
+      "1" = "Non-grass",
+      "2" = "Tame grass",
+      "3" = "Native grass"))
+
+# add ecoregion names (set ecoregions on edges of PE to NA)
+tab <- tab %>%
+  mutate(
+    ecoregion = recode(
+      as.character(ECOREGION_),
+      "139" = "NA",
+      "145" = "NA",
+      "149" = "NA",
+      "155" = "NA",
+      "156" = "Aspen Parkland",
+      "157" = "Mixed Moist Grassland",
+      "158" = "Fescue Grassland",
+      "159" = "Mixed Grassland",
+      "160" = "Cypress Upland",
+      "162" = "Lake Manitoba Plain",
+      "163" = "Southwest Manitoba Uplands",
+      "214" = "NA"
+      ))
+
+tab
+
+# export
+tab_df <- as.data.frame(tab)
+
+write.csv(tab_df,
+          file.path(results_dir, "new_fusion_global_norm_modext_classdifficultynorm_31Aug2026/consensus_area_by_prov_and_ecoreg_pe.csv"),
+          row.names = FALSE)
+
+#---- CNVC map area in Prairies Ecozone by province and ecoregion ----#
+
+cnvc_file <- "R:/CanadianGrasslands/WG_Classification/processed/natureserve_cnvc/masked/cnvc_algn_mask_natvtam_Dec2026.tif"
+cnvc <- rast(cnvc_file)
+
+#pe_file <- "R:/CanadianGrasslands/processeddatasets/boundaries/national-ecological-framework-for-canada/Ecozones/prairies_ecozone_algn_rast.tif"
+#pe <- rast(pe_file)
+
+plot(pe)
+pe
+origin(pe)
+
+plot(cnvc)
+cnvc
+origin(cnvc)
+
+# crop CNVC to extent of pe 
+cnvc_crop <- crop(cnvc, pe)
+cnvc_mask <- mask(cnvc_crop, pe)
+
+plot(cnvc_mask)
+
+prov
+
+prov_rast <- rasterize(prov, cnvc_mask, field = "PRNAME")
+prov_rast
+plot(prov_rast)
+
+ecoreg
+
+# Crop and align ecoregion raster to consensus map
+ecoreg_crop <- crop(ecoreg, cnvc_mask)
+ecoreg_mask <- mask(ecoreg_crop, cnvc_mask)
+
+plot(ecoreg_mask)
+
+# Verify geometry matches
+compareGeom(cnvc_mask, prov_rast, ecoreg_mask, stopOnError = TRUE)
+
+# export raster
+writeRaster(
+  ecoreg_mask,
+  filename = file.path(results_dir, "ecoregions_pe_rast_bad.tif"),
+  datatype = "INT1U",
+  gdal = c("COMPRESS=LZW", "TILED=YES", "BLOCKXSIZE=256", "BLOCKYSIZE=256"),
+  NAflag = 255,
+  overwrite = TRUE
+)
+
+# Calculate cross-tabulation
+tab <- crosstab(c(cnvc_mask, prov_rast, ecoreg_mask), long = TRUE)
+tab
+
+# add area calculations
+tab <- tab %>%
+  mutate(
+    hectares = n * 0.09,
+    acres = hectares * 2.47105381)
+
+# add grass class names
+tab <- tab %>%
+  mutate(
+    class = recode(
+      as.character(ELCODE),
+      "0" = "Non-grass",
+      "1" = "Tame grass",
+      "2" = "Native grass"))
+
+# add ecoregion names (set ecoregions on edges of PE to NA)
+tab <- tab %>%
+  mutate(
+    ecoregion = recode(
+      as.character(ECOREGION_),
+      "139" = "NA",
+      "145" = "NA",
+      "149" = "NA",
+      "155" = "NA",
+      "156" = "Aspen Parkland",
+      "157" = "Mixed Moist Grassland",
+      "158" = "Fescue Grassland",
+      "159" = "Mixed Grassland",
+      "160" = "Cypress Upland",
+      "162" = "Lake Manitoba Plain",
+      "163" = "Southwest Manitoba Uplands",
+      "214" = "NA"
+    ))
+
+tab
+
+# export
+tab_df <- as.data.frame(tab)
+
+write.csv(tab_df,
+          file.path(results_dir, "new_fusion_global_norm_modext_classdifficultynorm_31Aug2026/cnvc_area_by_prov_and_ecoreg_pe.csv"),
+          row.names = FALSE)
+
 
 #---- crop and mask baseline map to Prairies Ecozone ----#
 baseline_crop <- crop(baseline, pe)
@@ -131,6 +306,37 @@ tab_df <- as.data.frame(tab)
 write.csv(tab_df,
   file.path(results_dir, "new_fusion_global_norm_modext_classdifficultynorm_31Aug2026/baseline_area_by_province_pe.csv"),
   row.names = FALSE)
+
+#---- consensus map area in Prairies Ecozone by province and ecoregion ----#
+
+ecoreg
+
+tab <- crosstab(c(m5_mask, prov_rast, ecoreg), long = TRUE)
+tab
+
+tab <- tab %>%
+  mutate(
+    hectares = n * 0.09,
+    acres = hectares * 2.47105381)
+
+tab <- tab %>%
+  mutate(
+    class = recode(
+      as.character(which.max),
+      "1" = "Native grass",
+      "2" = "Tame grass",
+      "3" = "Annual crop",
+      "4" = "Settlement",
+      "5" = "Other"))
+
+tab
+
+# export
+tab_df <- as.data.frame(tab)
+
+write.csv(tab_df,
+          file.path(results_dir, "new_fusion_global_norm_modext_classdifficultynorm_31Aug2026/consensus_area_by_prov_and_ecoreg_pe.csv"),
+          row.names = FALSE)
 
 #------------ another way
 

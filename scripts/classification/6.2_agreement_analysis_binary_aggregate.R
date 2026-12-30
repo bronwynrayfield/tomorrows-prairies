@@ -19,7 +19,7 @@ library(readxl)
 results_dir <- file.path("R:/CanadianGrasslands/WG_Classification/results/spatial_agreement_analysis/outputs_binary_pairwise")
 
 # Results file
-results_file <- file.path(results_dir, "results_binary_ecodistrict_CCS_pilot_16Oct2026/pairwise_binary_spatial_agreement_ecodist_CCS_16Oct2026.csv")
+results_file <- file.path(results_dir, "results_binary_ecodistrict_CCS_tempscope_18Dec2026/pairwise_binary_spatial_agreement_ecodist_CCS_18Dec2026.csv")
 
 # CCS/CAR file
 cens_file <- file.path("R:/CanadianGrasslands/processeddatasets/boundaries/census-consolidated-subdivisions/ccs_lookup_table_percentoverlap_Dec2026.xlsx")
@@ -39,7 +39,7 @@ nefc <- read_xlsx(nefc_file)
 # reproduces the metric definitions in previous script, including treatment of zero denominators
 
 # Calculate agreement metrics from aggregated confusion-matrix counts
-calc_metrics_bin <- function(df) {
+calc_metrics <- function(df) {
   df %>%
     mutate(
       across(c(n11, n10, n01, n00), as.double),
@@ -74,7 +74,7 @@ calc_metrics_bin <- function(df) {
 
 #--------- define function to aggregate counts by hierarchy ------------#
 # joins the child-level results to the lookup table, sums counts for each parent region and raster pair, and recalculates the metrics
-aggregate_hierarchy_bin <- function(pairwise_long, lookup, child_type, child_id, parent_id, parent_type) {
+aggregate_hierarchy <- function(pairwise_long, lookup, child_type, child_id, parent_id, parent_type) {
   
   # Standardize lookup IDs as character
   lookup_clean <- lookup %>%
@@ -119,7 +119,7 @@ aggregate_hierarchy_bin <- function(pairwise_long, lookup, child_type, child_id,
       region_id = parent_id
     ) %>%
     select(region_type, region_id, raster_i, raster_j, n11, n10, n01, n00) %>%
-    calc_metrics_bin() %>%
+    calc_metrics() %>%
     select(region_type, region_id, raster_i, raster_j,
            n11, n10, n01, n00, d_jaccard, d_sorensen, kappa, f1, mcc, N)
 }
@@ -132,7 +132,7 @@ st_drop_geometry_if_present <- function(x) {
 #------------ aggregate CCS into CAR and provinces -------------#
 
 # CCS -> CAR
-car_results <- aggregate_hierarchy_bin(
+car_results <- aggregate_hierarchy(
   pairwise_long, cens,
   child_type = "ccs",
   child_id = "CCSUID",
@@ -141,7 +141,7 @@ car_results <- aggregate_hierarchy_bin(
 )
 
 # CCS -> province
-prov_results <- aggregate_hierarchy_bin(
+prov_results <- aggregate_hierarchy(
   pairwise_long, cens,
   child_type = "ccs",
   child_id = "CCSUID",
@@ -152,7 +152,7 @@ prov_results <- aggregate_hierarchy_bin(
 #---------- aggregate ecodistricts into NEFC hierarchy -------------#
 
 # Ecodistrict -> ecoregion
-ecoregion_results <- aggregate_hierarchy_bin(
+ecoregion_results <- aggregate_hierarchy(
   pairwise_long, nefc,
   child_type = "ecodistrict",
   child_id = "ECODISTRICT_ID",
@@ -161,7 +161,7 @@ ecoregion_results <- aggregate_hierarchy_bin(
 )
 
 # Ecodistrict -> ecoprovince
-ecoprov_results <- aggregate_hierarchy_bin(
+ecoprov_results <- aggregate_hierarchy(
   pairwise_long, nefc,
   child_type = "ecodistrict",
   child_id = "ECODISTRICT_ID",
@@ -170,7 +170,7 @@ ecoprov_results <- aggregate_hierarchy_bin(
 )
 
 # Ecodistrict -> ecozone
-ecozone_results <- aggregate_hierarchy_bin(
+ecozone_results <- aggregate_hierarchy(
   pairwise_long, nefc,
   child_type = "ecodistrict",
   child_id = "ECODISTRICT_ID",
@@ -197,6 +197,16 @@ pairwise_all %>%
     n_comparisons = n(),
     .groups = "drop"
   )
+
+#   region_type n_regions n_comparisons
+# 1 car                47         12972
+# 2 ccs               908        250608
+# 3 ecodistrict       534        147384
+# 4 ecoprovince        27          7452
+# 5 ecoregion          81         22356
+# 6 ecozone            11          3036
+# 7 global              1           276
+# 8 province            9          2484
 
 #------------ validate aggregated counts -------------#
 
@@ -238,5 +248,6 @@ compare_levels("ecodistrict", "ecozone")
 
 #------------ export combined results -----------#
 
-write.csv(pairwise_all, file.path(results_dir, "pairwise_binary_spatial_agreement_aggregated_pilot_18Dec2026.csv"))
+# Save locally
+write.csv(pairwise_all, file.path(results_dir, "pairwise_binary_spatial_agreement_aggregated_tempscope_21Dec2026.csv"))
 
